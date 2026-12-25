@@ -302,26 +302,38 @@ export function launch(root, { onExit, onHelp }) {
       }
     }
 
+    // Written only when it changes: every write makes the phone lay out and paint the HUD again.
+    const put = (selector, value) => {
+      const node = $(selector);
+      if (node.textContent !== String(value)) node.textContent = value;
+    };
+    const fade = (selector, value) => {
+      const { style } = $(selector);
+      if (style.opacity !== String(value)) style.opacity = value;
+    };
+
     function hud(dt) {
       const p = me();
       const q = other();
-      $('.bk-hp').textContent = p.hp;
-      $('.bk-armor').textContent = p.armor;
-      $('.bk-you').textContent = `YOU ${p.kills}`;
-      $('.bk-them').textContent = `${q.kills} RIVAL`;
+      put('.bk-hp', p.hp);
+      put('.bk-armor', p.armor);
+      put('.bk-you', `YOU ${p.kills}`);
+      put('.bk-them', `${q.kills} RIVAL`);
       const time = Math.ceil(game.guest ? game.guest.time : game.match.time);
-      $('.bk-time').textContent = `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`;
+      put('.bk-time', `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`);
       const w = WEAPONS[p.weapon];
-      $('.bk-weapon').textContent = w.name;
-      $('.bk-rounds').textContent = p.reload > 0 ? 'Reloading' : `${p.mag[p.weapon]} / ${w.unlimited ? '∞' : p.reserve[p.weapon]}`;
+      put('.bk-weapon', w.name);
+      put('.bk-rounds', p.reload > 0 ? 'Reloading' : `${p.mag[p.weapon]} / ${w.unlimited ? '∞' : p.reserve[p.weapon]}`);
       if (p.reload > 0 && !wasReloading) tone(210, 0.07, 'square', 0.08);
       wasReloading = p.reload > 0;
       msgTimer -= dt;
       markTimer -= dt;
       hurtTimer -= dt;
-      $('.bk-msg').textContent = link && link.quiet() > 1500 ? 'Waiting for the other phone...' : msgTimer > 0 ? $('.bk-msg').textContent : '';
-      $('.bk-mark').style.opacity = markTimer > 0 ? 1 : 0;
-      $('.bk-hurt').style.opacity = $('.bk-dir').style.opacity = Math.max(0, Math.min(1, hurtTimer * 3));
+      put('.bk-msg', link && link.quiet() > 1500 ? 'Waiting for the other phone...' : msgTimer > 0 ? $('.bk-msg').textContent : '');
+      fade('.bk-mark', markTimer > 0 ? 1 : 0);
+      const hurt = Math.max(0, Math.min(1, hurtTimer * 3)).toFixed(2);
+      fade('.bk-hurt', hurt);
+      fade('.bk-dir', hurt);
     }
 
     function frame(now) {

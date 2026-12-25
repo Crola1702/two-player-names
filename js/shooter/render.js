@@ -1,13 +1,21 @@
 // Three.js view. Everything static is one mesh plus one set of edge lines: few draw calls, no shadows.
 import { ITEMS, SOLIDS, HX, HZ } from './map.js';
 import { EYE } from './sim.js';
+import { blob } from '../games/three-view.js';
 
 const TINT = { floor: 0x8a8f9c, outer: 0x55607d, wall: 0x7d8fb3, deck: 0xc08a4a, ramp: 0xd6a45c, crate: 0x5fa37a };
 export const PLAYER_COLORS = [0x3b9dff, 0xff4d5e];
+const TRIM = { wall: 0xbccbf2, outer: 0x8593bd, crate: 0x93dcb0, deck: 0xf2c56b };
 const FACES = [[0, 4, 6, 2], [1, 3, 7, 5], [0, 1, 5, 4], [2, 6, 7, 3], [0, 2, 3, 1], [4, 5, 7, 6]];
 const EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
 
-/** One flat-shaded geometry from boxes and wedges: {x0,x1,y0,y1,z0,z1,h0?,h1?,color}. */
+/** Splits off a band at the top of a solid, so that heights read at a distance. No pixel is drawn twice. */
+const banded = (s) => (s.band === undefined ? [s] : [{ ...s, y1: s.y1 - 0.14 }, { ...s, y0: s.y1 - 0.14, color: s.band, shade: false }]);
+
+/**
+ * One flat-shaded geometry from boxes and wedges: {x0,x1,y0,y1,z0,z1,h0?,h1?,color,shade?,band?}.
+ * `shade` darkens the bottom corners, which grounds walls without any lighting cost.
+ */
 function merged(THREE, list) {
   const position = [];
   const color = [];
@@ -15,12 +23,15 @@ function merged(THREE, list) {
   const c = new THREE.Color();
   for (const s of list) {
     // Corner bits: 1 = far x, 2 = top, 4 = far z.
-    const corner = (i) => [i & 1 ? s.x1 : s.x0, i & 2 ? (s.h0 === undefined ? s.y1 : i & 1 ? s.h1 : s.h0) : s.y0, i & 4 ? s.z1 : s.z0];
-    c.set(s.color);
-    for (const [a, b, d, e] of FACES) {
-      for (const i of [a, b, d, a, d, e]) {
-        position.push(...corner(i));
-        color.push(c.r, c.g, c.b);
+    const corner = (i, o = s) => [i & 1 ? o.x1 : o.x0, i & 2 ? (o.h0 === undefined ? o.y1 : i & 1 ? o.h1 : o.h0) : o.y0, i & 4 ? o.z1 : o.z0];
+    for (const part of banded(s)) {
+      c.set(part.color);
+      for (const [a, b, d, e] of FACES) {
+        for (const i of [a, b, d, a, d, e]) {
+          position.push(...corner(i, part));
+          const k = part.shade && !(i & 2) ? 0.5 : 1;
+          color.push(c.r * k, c.g * k, c.b * k);
+        }
       }
     }
     for (const [a, b] of EDGES) edges.push(...corner(a), ...corner(b));
@@ -75,7 +86,7 @@ export function createView(THREE, canvas, { foeColor, onLost }) {
   const camera = new THREE.PerspectiveCamera(68, 1, 0.05, 80);
   camera.rotation.order = 'YXZ';
 
-  const world = mesh(SOLIDS.map((s) => ({ ...s, color: TINT[s.kind] })));
+  const world = mesh(SOLIDS.map((s) => ({ ...s, color: TINT[s.kind], shade: true, band: s.h0 === undefined ? TRIM[s.kind] : undefined })));
   const lines = world.geometry.userData.edges.slice();
   for (let x = -HX; x <= HX; x += 2) lines.push(x, 0.005, -HZ, x, 0.005, HZ);
   for (let z = -HZ + 1; z <= HZ; z += 2) lines.push(-HX, 0.005, z, HX, 0.005, z);
@@ -109,6 +120,12 @@ export function createView(THREE, canvas, { foeColor, onLost }) {
     foe.add(hip);
     return hip;
   });
+  // shortcut: the shadow rises with a jump; drop it to the floor below if that ever reads wrong.
+  const footing = blob(THREE, 0.55, 0.5);
+  own(footing.geometry);
+  own(footing.material);
+  footing.position.y = 0.02;
+  foe.add(footing);
   scene.add(foe);
 
   const vm = new THREE.Scene();
