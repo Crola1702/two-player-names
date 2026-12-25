@@ -1,4 +1,4 @@
-import { avatar, box, bump, clamp, COLORS, disc, text, W, winnerOf } from '../engine.js';
+import { avatar, backdrop, box, bump, clamp, COLORS, disc, glow, layer, text, W, winnerOf } from '../engine.js';
 
 export const R = 6;
 export const SPEED = 330;
@@ -81,8 +81,42 @@ export function stepBalls(balls, { walls, pegs }, dt) {
   for (const b of balls) b.life -= dt;
 }
 
+/** Steel deck with both rails, the bars and the pegs, none of which ever move. */
+function deck(c, w, h, { walls, pegs }) {
+  backdrop(c, w, h, '#1d2b3a', '#1d2b3a', () => {
+    for (let y = 0; y < h; y += 36) {
+      c.fillStyle = (y / 36) % 2 ? '#213142' : '#1d2b3a';
+      c.fillRect(0, y, w, 35);
+      c.fillStyle = '#0004';
+      for (let x = (y * 3) % 90; x < w; x += 90) c.fillRect(x, y, 2, 35);
+    }
+    for (const p of [0, 1]) {
+      const y = p ? 0 : h - RAIL;
+      box(c, 0, y, w, RAIL, `${COLORS[p]}1f`, 0);
+      box(c, 0, p ? RAIL - 2 : y, w, 2, `${COLORS[p]}66`, 0);
+      box(c, 0, p ? EDGE - 3 : h - EDGE - 3, w, 6, '#0007', 3);
+    }
+    box(c, 0, h / 2 - 1, w, 2, '#ffffff18', 0);
+    for (const [x, y, ww, wh] of walls) {
+      box(c, x, y + 5, ww, wh, '#0007', 5);
+      box(c, x, y, ww, wh, '#5f7690', 5);
+      box(c, x, y, ww, wh - 4, '#9fb4c8', 5);
+      box(c, x + 6, y + 2, ww - 12, 3, '#dfeaf5', 2);
+    }
+    for (const [x, y, r] of pegs) {
+      disc(c, x, y + 4, r, '#0007');
+      disc(c, x, y, r, '#5f7690');
+      disc(c, x, y - 1, r - 2, '#9fb4c8');
+      disc(c, x, y - 1, r * 0.6, '#d9a92f');
+      disc(c, x, y - 2, r * 0.52, '#ffe36b');
+      disc(c, x - r * 0.18, y - r * 0.22, r * 0.14, '#fff');
+    }
+  });
+}
+
 export default {
   id: 'cannon',
+  opaque: true,
   name: 'Cannon Duel',
   icon: '💥',
   rule: `Bank your shots off the walls. First to ${WINS} hits, ${TIME}s limit.`,
@@ -140,7 +174,9 @@ export default {
           c.safe -= dt;
           if (api.held(p, 'fire')) fire(p);
         });
+        for (const b of balls) { b.wasX = b.vx; b.wasY = b.vy; } // visual only: to spark on a bounce
         stepBalls(balls, map, dt);
+        for (const b of balls) if (b.vx !== b.wasX || b.vy !== b.wasY) api.burst(b.x, b.y, '#dfeaf5', 2, 'spark');
         for (const b of balls) {
           const foe = cannons[1 - b.p];
           if (Math.hypot(b.x - foe.x, b.y - cy(1 - b.p)) < BODY + R) {
@@ -149,6 +185,7 @@ export default {
             foe.safe = 0.8;
             cannons[b.p].hits++;
             api.burst(b.x, b.y, '#ffe36b', 18);
+            api.burst(b.x, b.y, '#fff', 1, 'ring');
             api.shake(7);
             api.sfx('boom');
           }
@@ -159,20 +196,10 @@ export default {
         cannons.forEach((c, p) => api.status(p, `Hits ${c.hits}/${WINS} · rival ${cannons[1 - p].hits} · ${Math.max(0, Math.ceil(TIME - time))}s`));
       },
       draw(g) {
-        box(g, 0, 0, W, H, '#1d2b3a', 0);
+        layer(g, 'cannon|deck', H, (c) => deck(c, W, H, map), true);
         for (const p of [0, 1]) {
-          box(g, 0, p ? 0 : H - RAIL, W, RAIL, `${COLORS[p]}22`, 0);
           if (time < 6) text(g, '◀ drag to move ▶', p ? W - 70 : 70, p ? 10 : H - 9, 11, '#ffffff80', p ? Math.PI : 0);
           text(g, String(cannons[p].hits), 30, H / 2 + (p ? -28 : 28), 34, COLORS[p], p ? Math.PI : 0);
-        }
-        box(g, 0, H / 2 - 1, W, 2, '#ffffff18', 0);
-        for (const w of map.walls) {
-          box(g, ...w, '#9fb4c8', 5);
-          box(g, w[0] + 6, w[1] + 5, w[2] - 12, 4, '#dfeaf5', 2);
-        }
-        for (const [x, y, r] of map.pegs) {
-          disc(g, x, y, r, '#9fb4c8');
-          disc(g, x, y, r * 0.6, '#ffe36b');
         }
         cannons.forEach((c, p) => {
           const y = cy(p);
@@ -180,19 +207,29 @@ export default {
           const ux = m.vx / SPEED;
           const uy = m.vy / SPEED;
           for (let i = 1; i <= 6; i++) disc(g, m.x + ux * i * 11, m.y + uy * i * 11, 2, `${COLORS[p]}aa`);
+          // Wheels, then the barrel, which kicks back just after a shot.
+          for (const side of [-1, 1]) {
+            box(g, c.x + side * 20 - 4, y - 11, 8, 22, '#5a3a20', 3);
+            box(g, c.x + side * 20 - 1.5, y - 8, 3, 16, '#c28d4b', 1);
+          }
+          const kick = Math.max(0, c.cool - (COOL - 0.15)) * 40;
           g.lineCap = 'round';
-          g.strokeStyle = '#d7dee8';
-          g.lineWidth = 11;
-          g.beginPath();
-          g.moveTo(c.x, y);
-          g.lineTo(m.x, m.y);
-          g.stroke();
+          for (const [width, color] of [[13, '#4b5568'], [8, '#d7dee8']]) {
+            g.strokeStyle = color;
+            g.lineWidth = width;
+            g.beginPath();
+            g.moveTo(c.x, y);
+            g.lineTo(m.x - ux * kick, m.y - uy * kick);
+            g.stroke();
+          }
+          if (kick > 2) glow(g, m.x, m.y, 15, '#ffd23a');
           g.globalAlpha = c.safe > 0 && Math.floor(time * 12) % 2 ? 0.35 : 1;
           avatar(g, c.x, y, BODY, p);
           g.globalAlpha = 1;
           box(g, c.x - 16, y + (p ? -24 : 20), 32 * clamp(1 - c.cool / COOL, 0, 1), 4, '#ffe36b', 2);
         });
         for (const b of balls) {
+          for (let i = 2; i > 0; i--) disc(g, b.x - b.vx * i * 0.022, b.y - b.vy * i * 0.022, R - i * 1.5, `${COLORS[b.p]}66`);
           disc(g, b.x, b.y, R + 1.5, '#fff');
           disc(g, b.x, b.y, R - 0.5, COLORS[b.p]);
         }
