@@ -1,5 +1,5 @@
 // A dungeon run or a duel: which fight, who the heroes are, rewards, recovery and the save slot.
-import { ABILITIES, CLASSES, ENEMIES, H, TWISTS, W } from './data.js';
+import { ABILITIES, CLASSES, ENEMIES, H, THEMES, TRAITS, TWISTS, W } from './data.js';
 import { duelMap, dungeonFight, FIGHTS, readCode, rewardsFor, stream } from './gen.js';
 import { createBattle, int, makeUnit } from './rules.js';
 
@@ -97,34 +97,38 @@ const obj = (v) => v && typeof v === 'object' && !Array.isArray(v);
 const nums = (v) => obj(v) && Object.values(v).every(num);
 const has = (table, k) => Object.hasOwn(table, k);
 
+// Names and reasons end up in innerHTML, and may come from the other phone: letters and punctuation only.
+const text = (v) => typeof v === 'string' && /^[A-Za-z ,:'-]{0,80}$/.test(v);
+const goodUp = (up) => obj(up) && Object.entries(up).every(([a, v]) => has(ABILITIES, a) && nums(v));
+const STATUSES = ['burn', 'stun', 'slow', 'hidden', 'bless'];
+
 const goodUnit = (u, i) => obj(u) && u.id === i && (has(CLASSES, u.type) || has(ENEMIES, u.type)) && int0(u.x, W) && int0(u.y, H)
-  && int0(u.side, 2) && typeof u.name === 'string' && ['hp', 'max', 'def', 'atk', 'dmg', 'speed'].every((k) => num(u[k]))
-  && Array.isArray(u.abil) && u.abil.every((a) => has(ABILITIES, a)) && obj(u.up) && nums(u.st) && nums(u.cd) && nums(u.uses)
-  && (u.down === null || num(u.down)) && typeof u.dead === 'boolean' && Array.isArray(u.traits);
+  && int0(u.side, 2) && (u.owner === null || int0(u.owner, 2)) && text(u.name) && ['hp', 'max', 'def', 'atk', 'dmg', 'speed'].every((k) => num(u[k]))
+  && Array.isArray(u.abil) && u.abil.every((a) => has(ABILITIES, a)) && goodUp(u.up) && nums(u.st) && Object.keys(u.st).every((k) => STATUSES.includes(k))
+  && nums(u.cd) && nums(u.uses) && (u.down === null || num(u.down)) && typeof u.dead === 'boolean' && Array.isArray(u.traits) && u.traits.every((t) => has(TRAITS, t));
 
 const goodTile = (t) => obj(t) && ['floor', 'wall', 'pit'].includes(t.k) && int0(t.z, 3) && [null, 'water', 'oil', 'fire'].includes(t.s)
-  && [null, 'crate', 'barrel', 'rock', 'spring', 'shrine'].includes(t.o);
+  && [null, 'crate', 'barrel', 'rock', 'spring', 'shrine'].includes(t.o) && (t.hp === undefined || int0(t.hp, 10));
 
-function goodBattle(b) {
-  return obj(b) && b.mode === 'dungeon' && Array.isArray(b.tiles) && b.tiles.length === W * H && b.tiles.every(goodTile)
+function goodBattle(b, mode = 'dungeon') {
+  return obj(b) && b.mode === mode && Array.isArray(b.tiles) && b.tiles.length === W * H && b.tiles.every(goodTile)
     && Array.isArray(b.units) && b.units.length > 0 && b.units.length <= 40 && b.units.every(goodUnit)
     && Array.isArray(b.order) && b.order.length >= b.units.length && b.order.length <= b.units.length + 1 && b.order.every((i) => int0(i, b.units.length))
     && int0(b.turn, b.order.length) && ['round', 'move', 'rng', 'cap', 'hard', 'collapse'].every((k) => num(b[k]))
     && has(TWISTS, b.twist) && Array.isArray(b.warn) && b.warn.every((i) => int0(i, W * H))
     && Array.isArray(b.pending) && b.pending.every((p) => obj(p) && has(ENEMIES, p.type) && int0(p.x, W) && int0(p.y, H))
-    && obj(b.stats) && (b.over === null || obj(b.over))
+    && obj(b.stats) && (b.over === null || (obj(b.over) && [-1, 0, 1].includes(b.over.winner) && text(b.over.why)))
     && (b.over !== null || (!b.units[b.order[b.turn]].dead && b.units[b.order[b.turn]].down === null));
 }
 
-/** The saved run, or null if there is none or it cannot be trusted. */
-export function parseSave(text) {
+/** The saved run, or null if there is none or it cannot be trusted. `ended` also accepts a finished one. */
+export function parseSave(json, ended = false) {
   try {
-    const run = JSON.parse(text);
+    const run = JSON.parse(json);
     const ok = obj(run) && run.v === VERSION && readCode(run.code) === run.code && int0(run.fight, FIGHTS)
-      && ['fight', 'reward'].includes(run.phase) && Array.isArray(run.picked) && run.picked.length === 2
+      && (ended ? ['fight', 'reward', 'won', 'lost'] : ['fight', 'reward']).includes(run.phase) && Array.isArray(run.picked) && run.picked.length === 2
       && Array.isArray(run.heroes) && run.heroes.length === 4
-      && run.heroes.every((h) => obj(h) && has(CLASSES, h.cls) && typeof h.name === 'string' && int0(h.owner, 2) && num(h.frac) && nums(h.mods)
-        && obj(h.up) && Object.entries(h.up).every(([a, up]) => has(ABILITIES, a) && nums(up)))
+      && run.heroes.every((h) => obj(h) && has(CLASSES, h.cls) && text(h.name) && int0(h.owner, 2) && num(h.frac) && nums(h.mods) && goodUp(h.up))
       && [0, 1].every((p) => run.heroes.some((h) => h.owner === p))
       && goodBattle(run.battle) && run.heroes.every((h, i) => run.battle.units[i]?.type === h.cls);
     return ok ? run : null;
@@ -133,15 +137,27 @@ export function parseSave(text) {
   }
 }
 
-export function saveRun(run, storage = globalThis.localStorage) {
+/** A duel received from the other phone, or null. Duels are never saved. */
+export function parseDuel(json) {
   try {
-    if (run.phase === 'won' || run.phase === 'lost') storage.removeItem(SAVE_KEY);
-    else storage.setItem(SAVE_KEY, JSON.stringify(run));
+    const duel = JSON.parse(json);
+    const ok = obj(duel) && readCode(duel.code) === duel.code && int0(duel.theme, THEMES.length) && goodBattle(duel.state, 'duel')
+      && int0(duel.state.first, 2) && duel.state.units.length === 6 && duel.state.units.every((u) => has(CLASSES, u.type) && u.side === u.owner);
+    return ok ? duel : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveRun(run, storage = globalThis.localStorage, key = SAVE_KEY) {
+  try {
+    if (run.phase === 'won' || run.phase === 'lost') storage.removeItem(key);
+    else storage.setItem(key, JSON.stringify(run));
   } catch { /* private mode or full storage: play on without a save */ }
 }
-export function loadRun(storage = globalThis.localStorage) {
+export function loadRun(storage = globalThis.localStorage, key = SAVE_KEY) {
   try {
-    return parseSave(storage.getItem(SAVE_KEY));
+    return parseSave(storage.getItem(key));
   } catch {
     return null;
   }
