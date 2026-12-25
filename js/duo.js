@@ -19,6 +19,7 @@ const CSS = `
 #play .duo { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--bg); }
 .duo-bar { flex: none; display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 10px; background: var(--panel); font-weight: 800; font-size: 14px; border-bottom: 3px solid var(--blue); }
 .duo-bar.guest { border-color: var(--red); }
+.duo-bar span { white-space: nowrap; }
 .duo-bar button { min-width: 48px; min-height: 40px; }
 .duo-game { flex: 1; min-height: 0; position: relative; }
 .duo-panel { position: absolute; inset: 0; z-index: 5; overflow-y: auto; display: flex; background: #0b0c1ae8; }
@@ -29,6 +30,19 @@ const CSS = `
 .duo-box button { min-height: 52px; font-weight: 800; }
 .duo-box .big { background: #2fbf71; font-size: 18px; }
 `;
+
+/** Browsers may skip `click` for a tap right after a drag, so buttons act on pointerup. Click covers the keyboard. */
+function onTap(button, run) {
+  let down = null;
+  button.addEventListener('pointerdown', (e) => { down = e.pointerId; });
+  button.addEventListener('pointercancel', () => { down = null; });
+  button.addEventListener('pointerup', (e) => {
+    const mine = down === e.pointerId;
+    down = null;
+    if (mine && button.contains(document.elementFromPoint(e.clientX, e.clientY))) run();
+  });
+  button.addEventListener('click', (e) => e.detail === 0 && run());
+}
 
 /** Small seeded generator (mulberry32), so both phones can deal the same public things. */
 export function seeded(seed) {
@@ -86,7 +100,7 @@ function launch(root, { onExit, onHelp }, def, { version, css, create }) {
     for (const [label, run, primary] of actions) {
       const b = add('button', label);
       if (primary) b.className = 'big';
-      b.addEventListener('click', () => { unlockAudio(); run(); });
+      onTap(b, () => { unlockAudio(); run(); });
     }
     panel.append(box);
     (root.querySelector('.duo') || root).append(panel);
@@ -113,7 +127,7 @@ function launch(root, { onExit, onHelp }, def, { version, css, create }) {
     frozen = false;
     root.innerHTML = `<div class="duo"><div class="duo-bar ${link.role}"><span></span><b class="duo-note" role="status"></b><button aria-label="Match menu">II</button></div><div class="duo-game"></div></div>`;
     root.querySelector('.duo-bar span').textContent = `${def.icon} You are ${mine ? 'RED ■' : 'BLUE ●'}`;
-    root.querySelector('.duo-bar button').addEventListener('click', () => toggleMenu());
+    onTap(root.querySelector('.duo-bar button'), () => toggleMenu());
     link.on('message', receive);
     link.on('close', (reason) => {
       if (reason === 'local' || lifetime.signal.aborted) return;
@@ -205,7 +219,7 @@ function launch(root, { onExit, onHelp }, def, { version, css, create }) {
     const silent = link.quiet() > SILENT;
     if (silent === frozen) return;
     frozen = silent;
-    root.querySelector('.duo-note').textContent = silent ? 'Waiting for the other phone...' : '';
+    root.querySelector('.duo-note').textContent = silent ? 'Waiting...' : '';
     game?.freeze?.(silent);
   }, 250);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && link) lockScreen(); }, opt);
