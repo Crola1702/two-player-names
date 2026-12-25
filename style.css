@@ -43,6 +43,10 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .slim { min-height: 30px; }
 .stick { width: 84px; height: 84px; border-radius: 50%; background: #0b0c1a; border: 2px solid #ffffff40;
   display: grid; place-items: center; }
+/* Invisible touch margin: a thumb landing outside the circle still grabs the stick. */
+.stick { position: relative; }
+.stick::before { content: ''; position: absolute; inset: -32px -40px; }
+.stick:only-child::before { inset: -32px -70px; }
 .stick i { width: 40px; height: 40px; border-radius: 50%; background: var(--blue); pointer-events: none; }
 .p2 .stick i { background: var(--red); border-radius: 10px; }
 .btn { min-width: 84px; height: 76px; padding: 0 12px; font-size: 26px; font-weight: 900; background: var(--blue);
