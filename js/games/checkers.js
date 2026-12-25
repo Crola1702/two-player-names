@@ -1,4 +1,4 @@
-import { box, COLORS, disc, NAMES, text, W } from '../engine.js';
+import { box, COLORS, disc, NAMES, shadow, stamp, text, W } from '../engine.js';
 
 export const QUIET = 80; // turns in total without a capture or a man move: 40 each
 const TURN = 30;
@@ -68,6 +68,64 @@ export function result(s) {
 
 let opener = Math.random() < 0.5 ? 0 : 1;
 
+const SLIDE = 0.15; // seconds a moved piece is on its way
+const dark = (i) => ((i % 8) + (i >> 3)) % 2;
+
+/** Wooden frame and squares. Opaque: it is blitted without blending. */
+const wooden = (c) => (k) => {
+  const side = 8 * c + 8;
+  k.fillStyle = '#8a5a34';
+  k.fillRect(0, 0, side, side);
+  k.fillStyle = '#c28d4b';
+  k.fillRect(0, 0, side, 1.5);
+  k.fillRect(0, 0, 1.5, side);
+  for (let i = 0; i < 64; i++) {
+    const x = 4 + (i % 8) * c;
+    const y = 4 + (i >> 3) * c;
+    k.fillStyle = dark(i) ? '#2a2f5e' : '#cfb98d';
+    k.fillRect(x, y, c, c);
+    k.fillStyle = dark(i) ? '#0004' : '#8a5a2b22';
+    k.fillRect(x, y + (dark(i) ? 0 : c * 0.55), c, dark(i) ? 2 : 1);
+  }
+};
+/** A thick piece of side c, seen by its owner: dark flank below, ring on top, crown for a king. */
+const piece = (p, king, c) => (k) => {
+  const r = c * 0.38;
+  k.translate(c / 2, c / 2);
+  if (p) k.rotate(Math.PI);
+  const shape = (dy, size) => {
+    k.beginPath();
+    if (p) k.roundRect(-size * 0.95, dy - size * 0.95, size * 1.9, size * 1.9, size * 0.4);
+    else k.arc(0, dy, size, 0, 7);
+  };
+  shadow(k, 0, 3, r, 0.5);
+  shape(2, r);
+  k.fillStyle = COLORS[p];
+  k.fill();
+  k.fillStyle = '#0006';
+  k.fill();
+  shape(-2, r);
+  k.fillStyle = COLORS[p];
+  k.fill();
+  k.lineWidth = 2;
+  k.strokeStyle = '#fff';
+  k.stroke();
+  shape(-2, r * 0.62);
+  k.lineWidth = 1.5;
+  k.strokeStyle = '#ffffff66';
+  k.stroke();
+  if (!king) return;
+  const s = r * 0.66;
+  k.beginPath();
+  for (const [x, y] of [[-1, 0.55], [-1, -0.55], [-0.45, 0], [0, -0.75], [0.45, 0], [1, -0.55], [1, 0.55]]) k.lineTo(x * s, y * s - 2);
+  k.closePath();
+  k.fillStyle = '#ffe36b';
+  k.fill();
+  k.lineWidth = 1.5;
+  k.strokeStyle = '#4a3000';
+  k.stroke();
+};
+
 export default {
   id: 'checkers',
   name: 'Checkers',
@@ -92,10 +150,14 @@ export default {
     let picked = null;
     let clock = TURN;
     let over = false;
+    const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    let now = 0; // for drawing only
+    let slide = null; // the last move, to draw the piece on its way
     const at = (i) => [x0 + ((i % 8) + 0.5) * c, y0 + ((i >> 3) + 0.5) * c];
     function step(m) {
       const turn = s.turn;
       play(s, m);
+      slide = { to: m.to, from: at(m.from), start: now };
       api.sfx(m.cap === null ? 'tap' : 'hit');
       if (m.cap !== null) api.burst(...at(m.cap), COLORS[1 - turn], 14);
       picked = s.chain;
@@ -121,6 +183,7 @@ export default {
         }
       },
       update(dt) {
+        now += dt;
         clock -= dt;
         if (clock <= 0) {
           const moves = legal(s);
@@ -130,24 +193,20 @@ export default {
       },
       draw(g) {
         const moves = over ? [] : legal(s);
-        box(g, x0 - 4, y0 - 4, 8 * c + 8, 8 * c + 8, '#c9b48a', 6);
-        for (let i = 0; i < 64; i++) {
-          const [x, y] = at(i);
-          box(g, x - c / 2, y - c / 2, c, c, ((i % 8) + (i >> 3)) % 2 ? (i === picked ? '#59601f' : '#2a2f5e') : '#c9b48a', 0);
-        }
+        // The art maps 1:1 onto the screen, where filtering shows nothing and costs a lot.
+        g.imageSmoothingEnabled = false;
+        stamp(g, 'checkers-board', x0 + 4 * c, y0 + 4 * c, 8 * c + 8, 8 * c + 8, wooden(c), 0, true);
+        if (picked !== null && !over) box(g, x0 + (picked % 8) * c, y0 + (picked >> 3) * c, c, c, '#ffe36b55', 0);
         for (let i = 0; i < 64; i++) {
           const q = s.b[i];
           if (!q) continue;
-          const [x, y] = at(i);
-          const r = c * 0.38;
-          if (q.p) {
-            box(g, x - r * 0.95, y - r * 0.95 + 2, r * 1.9, r * 1.9, '#0006', 7);
-            box(g, x - r * 0.95, y - r * 0.95, r * 1.9, r * 1.9, COLORS[1], 7);
-          } else {
-            disc(g, x, y + 2, r, '#0006');
-            disc(g, x, y, r, COLORS[0]);
+          let [x, y] = at(i);
+          if (slide?.to === i && !still && now - slide.start < SLIDE) {
+            const left = 1 - (now - slide.start) / SLIDE;
+            x += (slide.from[0] - x) * left;
+            y += (slide.from[1] - y) * left;
           }
-          if (q.k) text(g, '♛', x, y + 1, c * 0.56, '#ffe36b', q.p ? Math.PI : 0);
+          stamp(g, `checkers-piece|${q.p}|${q.k ? 1 : 0}`, x, y, c, c, piece(q.p, q.k, c));
           if (moves.some((m) => m.from === i)) {
             g.strokeStyle = '#ffe36b';
             g.lineWidth = 3;
@@ -156,6 +215,7 @@ export default {
             g.stroke();
           }
         }
+        g.imageSmoothingEnabled = true;
         for (const m of moves) {
           if (m.from !== picked) continue;
           disc(g, ...at(m.to), c * 0.17, '#ffe36b');
