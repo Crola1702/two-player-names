@@ -1,4 +1,4 @@
-import { avatar, box, bump, clamp, COLORS, disc, NAMES, rand, text, W, winnerOf } from '../engine.js';
+import { avatar, backdrop, box, bump, clamp, COLORS, disc, layer, NAMES, rand, shadow, text, W, winnerOf } from '../engine.js';
 
 const CW = 360; // course size
 const CH = 480;
@@ -63,8 +63,47 @@ export function roll(b, hole, t, dt) {
 
 export const speedFor = (power) => 80 + power * 540;
 
+/** Everything on a hole that does not move, in course coordinates. */
+function course(c, hole) {
+  box(c, 0, 0, CW, CH, '#6d4a2c', 14);
+  box(c, 3, 3, CW - 6, CH - 6, '#8a5f38', 12);
+  box(c, EDGE, EDGE, CW - EDGE * 2, CH - EDGE * 2, '#2f8f54', 6);
+  c.fillStyle = '#ffffff0d';
+  for (let y = EDGE; y < CH - EDGE; y += 56) c.fillRect(EDGE, y, CW - EDGE * 2, Math.min(28, CH - EDGE - y));
+  for (const r of hole.sand || []) {
+    const [x, y, w, h] = r;
+    box(c, ...r, '#e3cd8a', 18);
+    c.fillStyle = '#a8894a';
+    for (let i = 0; i < 70; i++) c.fillRect(x + 8 + ((i * 37) % (w - 16)), y + 8 + ((i * 23) % (h - 16)), 1.5, 1.5);
+  }
+  for (const r of hole.water || []) {
+    const [x, y, w, h] = r;
+    box(c, ...r, '#2477c9', 8);
+    c.strokeStyle = '#bfe0ff99';
+    c.lineWidth = 2;
+    for (let row = y + 14; row < y + h - 6; row += 18) {
+      for (let col = x + 14 + ((row - y) % 36); col < x + w - 16; col += 36) {
+        c.beginPath();
+        c.arc(col, row, 7, 0.4, 2.7);
+        c.stroke();
+      }
+    }
+  }
+  for (const [x, y, w, h] of hole.walls) {
+    box(c, x + 1, y + 4, w, h, '#0005', 4);
+    box(c, x, y, w, h, '#8a5f38', 4);
+    box(c, x, y, w, h - 4, '#c28d4b', 4);
+    c.fillStyle = '#ffffff44';
+    c.fillRect(x + 3, y + 1, w - 6, 1.5);
+  }
+  box(c, TEE.x - 24, TEE.y - 10, 48, 20, '#ffffff22', 6);
+  disc(c, hole.cup[0], hole.cup[1], CUP + 3, '#ffffff33');
+  disc(c, hole.cup[0], hole.cup[1], CUP, '#0c1a10');
+}
+
 export default {
   id: 'golf',
+  opaque: true,
   name: 'Mini Golf',
   icon: '⛳',
   rule: `5 holes, fewest strokes wins. ${CAP} shots per hole at most.`,
@@ -124,6 +163,7 @@ export default {
         say(b.strokes === 1 ? 'HOLE IN ONE!' : `IN, ${b.strokes} STROKES`);
         api.sfx('good');
         api.burst(...screen(b), '#ffe36b', 24);
+        api.burst(...screen(b), '#fff', 1, 'ring');
       } else {
         if (result === 'water') {
           Object.assign(b, from);
@@ -205,26 +245,30 @@ export default {
       },
       draw(g) {
         const hole = HOLES[index];
+        layer(g, `golf|${index}`, H, (c) => backdrop(c, W, H, '#16213a', '#12132a', () => {
+          c.translate(ox, oy);
+          c.scale(s, s);
+          course(c, hole);
+        }), true);
         g.save();
         g.translate(ox, oy);
         g.scale(s, s);
-        box(g, 0, 0, CW, CH, '#6d4a2c', 14);
-        box(g, EDGE, EDGE, CW - EDGE * 2, CH - EDGE * 2, '#2f8f54', 6);
-        for (const r of hole.sand || []) box(g, ...r, '#e3cd8a', 18);
-        for (const r of hole.water || []) {
-          box(g, ...r, '#2477c9', 8);
-          text(g, '〰 〰', r[0] + r[2] / 2, r[1] + r[3] / 2, 20, '#bfe0ff');
-        }
-        for (const r of hole.walls) box(g, ...r, '#c28d4b', 4);
         if (hole.mover) box(g, ...moverRect(hole, time), '#ffe36b', 6);
-        box(g, TEE.x - 24, TEE.y - 10, 48, 20, '#ffffff22', 6);
-        disc(g, hole.cup[0], hole.cup[1], CUP, '#0c1a10');
-        box(g, hole.cup[0] - 1, hole.cup[1] - 34, 3, 34, '#fff', 1);
-        box(g, hole.cup[0] + 2, hole.cup[1] - 34, 18, 12, '#ffe36b', 2);
+        const [cx, cup] = hole.cup;
+        box(g, cx - 1, cup - 34, 3, 34, '#fff', 1);
+        // The flag waves.
+        const wave = Math.sin(time * 4) * 2.5;
+        g.fillStyle = '#ffe36b';
+        g.beginPath();
+        g.moveTo(cx + 2, cup - 34);
+        g.quadraticCurveTo(cx + 11, cup - 34 + wave, cx + 22, cup - 29 + wave);
+        g.quadraticCurveTo(cx + 11, cup - 24 + wave, cx + 2, cup - 22);
+        g.fill();
         [1 - turn, turn].forEach((p) => {
           const b = balls[p];
           if (b.done) return;
           g.globalAlpha = p === turn ? 1 : 0.45;
+          shadow(g, b.x + 1, b.y + 4, BR + 2, 0.5);
           disc(g, b.x, b.y, BR + 2, COLORS[p]);
           if (p) box(g, b.x - 4, b.y - 4, 8, 8, '#fff', 1);
           else disc(g, b.x, b.y, 4.5, '#fff');
