@@ -425,7 +425,7 @@ function create(api) {
   const observer = new ResizeObserver(() => {
     const side = Math.max(0, Math.floor(Math.min(stage.clientWidth, stage.clientHeight)));
     paper.style.width = paper.style.height = `${side}px`;
-    canvas.width = canvas.height = Math.max(1, Math.round(side * Math.min(devicePixelRatio || 1, 2.5)));
+    canvas.width = canvas.height = Math.max(1, Math.round(side * Math.min(devicePixelRatio || 1, 2)));
     dirty = true;
   });
   observer.observe(stage);

@@ -274,6 +274,35 @@ export function swallowClick() {
   addEventListener('click', stop, true);
 }
 
+// ---------- particles ----------
+const MAX_PARTICLES = 150;
+const RING = 0.35; // seconds
+function drawParticle(g, q) {
+  const { x, y, life, color } = q;
+  if (!q.kind || q.kind === 'dot') return disc(g, x, y, 1 + life * 4, color);
+  g.fillStyle = g.strokeStyle = color;
+  g.beginPath();
+  if (q.kind === 'chip') { // spinning square
+    const s = 2 + life * 4;
+    const u = Math.cos(life * 12) * s;
+    const v = Math.sin(life * 12) * s;
+    g.moveTo(x + u, y + v);
+    g.lineTo(x - v, y + u);
+    g.lineTo(x - u, y - v);
+    g.lineTo(x + v, y - u);
+    return g.fill();
+  }
+  if (q.kind === 'spark') {
+    g.lineWidth = 2;
+    g.moveTo(x, y);
+    g.lineTo(x - q.vx * 0.06, y - q.vy * 0.06);
+  } else {
+    g.lineWidth = 1 + life * 8;
+    g.arc(x, y, 6 + (1 - life / RING) * 40, 0, 7);
+  }
+  g.stroke();
+}
+
 // ---------- game runner ----------
 const KEYS = [
   { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Enter: 'act' },
@@ -338,11 +367,17 @@ export function runGame(def, root, { onEnd, onPause }) {
     },
     sfx,
     shake(n) { if (!reducedMotion()) shake = Math.max(shake, n); },
-    burst(x, y, color, n = 10) {
+    /** kind: 'dot', 'spark', 'chip' or 'ring' (one circle, n is ignored). */
+    burst(x, y, color, n = 10, kind = 'dot') {
+      if (kind === 'ring') {
+        if (parts.length < MAX_PARTICLES) parts.push({ x, y, vx: 0, vy: 0, life: RING, color, kind });
+        return;
+      }
       for (let i = 0; i < n; i++) {
         const a = rand(0, 7);
         const v = rand(30, 160);
-        parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.25, 0.7), color });
+        const q = { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.25, 0.7), color, kind };
+        if (parts.length < MAX_PARTICLES) parts.push(q); // the random numbers are drawn either way
       }
     },
   };
@@ -472,16 +507,22 @@ export function runGame(def, root, { onEnd, onPause }) {
     if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) pause();
   });
   pauseButton.addEventListener('click', (e) => e.detail === 0 && pause());
-  document.addEventListener('visibilitychange', () => document.hidden && pause(), opt);
+  document.addEventListener('visibilitychange', () => (document.hidden ? pause() : (dirty = true)), opt);
+  // A browser may throw canvas memory away while the app is in the background.
+  canvas.addEventListener('contextrestored', () => { clearStamps(); dirty = true; });
 
+  let maxDpr = 2;
+  let dirty = true; // the canvas has to be painted again even if nothing moves
   const resize = () => {
-    const dpr = Math.min(devicePixelRatio || 1, 2.5);
+    const dpr = Math.min(devicePixelRatio || 1, maxDpr);
     const w = field.clientWidth;
     const h = field.clientHeight;
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     const s = Math.min(w / W, h / H) || 1;
+    if (view.dpr * view.s !== dpr * s) clearStamps();
     view = { s, x: (w - W * s) / 2, y: (h - H * s) / 2, dpr };
+    dirty = true;
   };
   const observer = new ResizeObserver(resize);
   observer.observe(field);
@@ -490,11 +531,48 @@ export function runGame(def, root, { onEnd, onPause }) {
   game = def.create(api);
   sfx('tap');
 
+  const sky = (c) => backdrop(c, W, H, '#1c1f42', '#12132a');
+  // Quality fallback: two slow stretches of 90 frames lower the resolution, once, for this game.
+  let spent = 0;
+  let frames = 0;
+  let slow = 0;
+
+  function countdown() {
+    g.fillStyle = 'rgba(10,10,25,.55)';
+    g.fillRect(0, 0, W, H);
+    const n = Math.ceil(count);
+    const t = n - count; // 0..1 through this second
+    const pop = reducedMotion() ? 1 : 1 + 0.3 * Math.max(0, 1 - t * 5) ** 2;
+    for (const p of [0, 1]) {
+      const y = H * (p ? 0.28 : 0.72);
+      const from = p ? Math.PI / 2 : -Math.PI / 2;
+      disc(g, W / 2, y, 52, '#000c');
+      g.lineWidth = 5;
+      g.strokeStyle = COLORS[p];
+      g.beginPath();
+      g.arc(W / 2, y, 46, from, from + t * Math.PI * 2);
+      g.stroke();
+      text(g, String(n), W / 2, y, 64 * pop, COLORS[p], p ? Math.PI : 0);
+      avatar(g, W / 2, y + (p ? 66 : -66), 12, p);
+    }
+  }
+
   function frame(now) {
     if (dead) return;
     raf = requestAnimationFrame(frame);
-    const dt = last ? clamp((now - last) / 1000, 0, 1 / 30) : 0;
+    const gap = last ? now - last : 0;
+    const dt = clamp(gap / 1000, 0, 1 / 30);
     last = now;
+    // Nothing moves while paused or under the result, so the canvas keeps its last picture.
+    if (!dirty && (paused || (ended && endTimer <= 0 && !parts.length && !shake))) return;
+    if (gap && !paused && count <= 0 && !ended) {
+      spent += gap;
+      if (++frames === 90) {
+        slow = spent > 22 * frames ? slow + 1 : 0;
+        spent = frames = 0;
+        if (slow === 2 && maxDpr === 2) { maxDpr = 1.5; resize(); }
+      }
+    }
     if (!paused) {
       if (count > 0) {
         const before = Math.ceil(count);
@@ -511,31 +589,30 @@ export function runGame(def, root, { onEnd, onPause }) {
         const q = parts[i];
         q.x += q.vx * dt;
         q.y += q.vy * dt;
+        if (q.kind === 'chip') q.vy += 400 * dt;
         q.life -= dt;
-        if (q.life <= 0) parts.splice(i, 1);
+        if (q.life <= 0) { parts[i] = parts[parts.length - 1]; parts.pop(); }
       }
       shake = Math.max(0, shake - 30 * dt);
     }
+    dirty = false;
     const { s, x, y, dpr } = view;
+    // No clearRect: the clipped playfield is painted over completely every time.
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.clearRect(0, 0, canvas.width, canvas.height);
     g.setTransform(dpr * s, 0, 0, dpr * s, dpr * x, dpr * y);
     g.save();
     g.beginPath();
     g.rect(0, 0, W, H);
     g.clip();
-    g.fillStyle = BG;
-    g.fillRect(0, 0, W, H);
+    if (!def.opaque) layer(g, '~bg', H, sky);
+    else if (shake) { // the shaken picture uncovers its edges
+      g.fillStyle = BG;
+      g.fillRect(0, 0, W, H);
+    }
     if (shake) g.translate(rand(-shake, shake), rand(-shake, shake));
     game.draw(g);
-    for (const q of parts) disc(g, q.x, q.y, 1 + q.life * 4, q.color);
-    if (count > 0) {
-      g.fillStyle = 'rgba(10,10,25,.55)';
-      g.fillRect(0, 0, W, H);
-      const n = String(Math.ceil(count));
-      text(g, n, W / 2, H * 0.72, 80, COLORS[0]);
-      text(g, n, W / 2, H * 0.28, 80, COLORS[1], Math.PI);
-    }
+    for (const q of parts) drawParticle(g, q);
+    if (count > 0) countdown();
     g.restore();
   }
   raf = requestAnimationFrame(frame);
@@ -551,6 +628,7 @@ export function runGame(def, root, { onEnd, onPause }) {
       cancelAnimationFrame(raf);
       observer.disconnect();
       abort.abort();
+      clearStamps();
       ctx?.resume().catch(() => {});
       root.innerHTML = '';
     },
