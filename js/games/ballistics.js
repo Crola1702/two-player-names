@@ -1,6 +1,6 @@
 // Shared by the turn-based side-view games: the scene turns to face whoever plays, so both see
 // gravity pulling towards themselves, and aiming is a pull-back drag anywhere.
-import { avatar, box, clamp, COLORS, disc, NAMES, text } from '../engine.js';
+import { avatar, box, clamp, COLORS, disc, NAMES, stamp, text } from '../engine.js';
 
 export const TURN = 20;
 
@@ -75,6 +75,26 @@ export function drawWind(g, x, y, wind, max) {
   const arrows = n ? (wind > 0 ? '▶' : '◀').repeat(n) : 'calm';
   text(g, `WIND ${arrows}`, x, y + 1, 14, n ? '#bfe6ff' : '#fff');
 }
+
+/** One ridge of rolling hills down to a little below y; offset scrolls it. */
+export function hills(g, W, y, offset, color, amp, wave) {
+  g.fillStyle = color;
+  g.beginPath();
+  g.moveTo(-30, y + 40);
+  for (let x = -30; x <= W + 30; x += 18) {
+    g.lineTo(x, y - amp * (1.4 + Math.sin((x + offset) / wave) + 0.4 * Math.sin((x + offset) / (wave * 0.43))));
+  }
+  g.lineTo(W + 30, y + 40);
+  g.fill();
+}
+
+const puffs = (c) => {
+  for (const [color, dy] of [['#d5ecfb', 3], ['#ffffffee', 0]]) {
+    for (const [x, y, r] of [[22, 24, 13], [40, 18, 17], [58, 25, 12]]) disc(c, x, y + dy, r, color);
+    box(c, 22, 22 + dy, 36, 15, color, 7);
+  }
+};
+export const cloud = (g, x, y) => stamp(g, 'ballistics-cloud', x, y, 80, 44, puffs);
 
 /** Turn label and result of the last shot, upright in the current view. */
 export function banner(g, W, y, p, clock, message) {

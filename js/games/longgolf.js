@@ -1,5 +1,5 @@
-import { box, clamp, COLORS, disc, NAMES, rand, text, W, winnerOf } from '../engine.js';
-import { banner, drawAim, drawWind, TURN, turnView } from './ballistics.js';
+import { box, clamp, COLORS, disc, NAMES, rand, shadow, text, W, winnerOf } from '../engine.js';
+import { banner, cloud, drawAim, drawWind, hills, TURN, turnView } from './ballistics.js';
 
 export const G = 400;
 export const CAP = 8;
@@ -204,12 +204,15 @@ export default {
           box(g, 0, 0, W, H, '#5aa9e6', 0);
           // The camera also climbs with a very high ball.
           const lift = flying ? Math.max(0, flying.y - (base - 110)) : 0;
+          // Far things scroll slower, which gives the course depth.
+          for (let x = 40; x < hole.len; x += 230) {
+            const at = x - cam * 0.5;
+            if (at > -60 && at < W + 60) cloud(g, at, base + lift * 0.5 - 250 - (x % 90));
+          }
+          hills(g, W, base + lift * 0.6, cam * 0.2, '#8cc7d8', 34, 96);
+          hills(g, W, base + lift * 0.8, cam * 0.45 + 90, '#6fb58a', 20, 71);
           g.save();
           g.translate(-cam, base + lift);
-          for (let x = 40; x < hole.len; x += 230) {
-            disc(g, x, -250 - (x % 90), 18, '#ffffffaa');
-            disc(g, x + 22, -255 - (x % 90), 24, '#ffffffaa');
-          }
           for (const [a, b] of hole.water) box(g, a, 0, b - a, H, '#1f6fc4', 0);
           const earth = (from, to, top, depth, color) => {
             g.fillStyle = color;
@@ -223,6 +226,8 @@ export default {
           };
           earth(0, hole.len, 0, H, '#3f9b54');
           earth(0, hole.len, 14, H, '#6d4a2c');
+          earth(0, hole.len, 52, H, '#5c3d25');
+          earth(0, hole.len, 110, H, '#4d321f');
           earth(hole.cup - 60, hole.cup + 60, 0, -ground(hole, hole.cup).h + 9, '#7fd86b');
           for (const [a, b] of hole.sand) earth(a, b, 0, -Math.min(ground(hole, a).h, ground(hole, b).h) + 12, '#ecd592');
           for (const [a, b] of hole.water) {
@@ -234,7 +239,15 @@ export default {
           const c = -ground(hole, hole.cup).h;
           box(g, hole.cup - CUP, c, CUP * 2, 14, '#14210f', 3);
           box(g, hole.cup - 1, c - 56, 3, 62, '#fff', 1);
-          box(g, hole.cup + 2, c - 56, 24, 15, '#ffe36b', 2);
+          // The flag flutters with the wind of this shot.
+          const blow = Math.sign(flying ? flying.wind : windFor(balls[side].strokes)) || 1;
+          const flap = Math.sin(time * 5) * 2.5;
+          g.fillStyle = '#ffe36b';
+          g.beginPath();
+          g.moveTo(hole.cup, c - 56);
+          g.lineTo(hole.cup + blow * 26, c - 50 + flap);
+          g.lineTo(hole.cup, c - 41);
+          g.fill();
           const marker = (p, x, y, alpha) => {
             g.globalAlpha = alpha;
             disc(g, x, y - 6, 7, '#fff');
@@ -247,7 +260,13 @@ export default {
             if (b.done || (flying && p === turn)) return;
             marker(p, b.x, -ground(hole, b.x).h, p === turn ? 1 : 0.5);
           });
-          if (flying) marker(turn, flying.x, -flying.y, 1);
+          if (flying) {
+            // The shadow on the ground shows where a high ball is.
+            const floor = ground(hole, flying.x).h;
+            const fade = Math.max(0.3, 1 - (flying.y - floor) / 260);
+            shadow(g, flying.x, -floor, 8 * fade, 0.5 * fade);
+            marker(turn, flying.x, -flying.y, 1);
+          }
           const b = balls[turn];
           const aim = view.aim();
           if (!b.done && !flying) {
