@@ -1,6 +1,6 @@
 // Shell: menu, how-to, instructions, pause, result, scores and PWA install.
 import { runGame, unlockAudio, setMuted, isMuted, NAMES } from './engine.js';
-import { GAMES } from './games/index.js';
+import { GAMES, GROUPS } from './games/index.js';
 
 const $ = (s) => document.querySelector(s);
 const menu = $('#menu');
@@ -38,7 +38,12 @@ function onTap(root, run) {
   root.addEventListener('click', (e) => e.detail === 0 && run(e.target.closest('button') || root));
 }
 
-$('#grid').innerHTML = GAMES.map((g) => `<button data-id="${g.id}"><i aria-hidden="true">${g.icon}</i><span>${g.name}</span></button>`).join('');
+const tile = (id) => {
+  const g = GAMES.find((x) => x.id === id);
+  return `<button data-id="${g.id}"><i aria-hidden="true">${g.icon}</i><span>${g.name}</span></button>`;
+};
+$('#grid').innerHTML = GROUPS.map((g) => `<section${g.online ? ' class="online"' : ''}><h2>${g.title}</h2>${g.note ? `<p>${g.note}</p>` : ''}
+  <div>${g.ids.map(tile).join('')}</div></section>`).join('');
 showScore();
 
 function hideOverlay() {
@@ -46,9 +51,9 @@ function hideOverlay() {
   overlay.innerHTML = '';
   anywhere = null;
 }
-/** Same content twice, the top copy rotated for player 2. */
-function showOverlay(body, middle = '') {
-  overlay.innerHTML = `<div class="card flip">${body}</div><div class="actions">${middle}</div><div class="card">${body}</div>`;
+/** Same content twice, the top copy rotated for player 2 (unless each player has their own phone). */
+function showOverlay(body, middle = '', single = false) {
+  overlay.innerHTML = `${single ? '' : `<div class="card flip">${body}</div>`}<div class="actions">${middle}</div><div class="card">${body}</div>`;
   overlay.hidden = false;
 }
 
@@ -64,13 +69,18 @@ function howTo(def) {
   play.hidden = false;
   menu.hidden = true;
   showOverlay(`<h2>${def.icon} ${def.name}</h2><p>${def.rule}</p><p class="hint">${def.control}</p>`,
-    `<button class="big" data-act="start">TAP TO START</button>${HELP_BUTTON}`);
+    `<button class="big" data-act="start">TAP TO START</button>${HELP_BUTTON}`, !!def.launch);
   anywhere = () => { unlockAudio(); start(def); };
 }
 
 function start(def) {
   stop();
   hideOverlay();
+  // Games with their own screens (two phones) run themselves.
+  if (def.launch) {
+    runner = def.launch(play, { onExit: () => history.back(), onHelp: () => openHelp(def) });
+    return;
+  }
   runner = runGame(def, play, {
     onPause() {
       showOverlay('<h2>Paused</h2>', '<button class="big" data-act="resume">Resume</button><button data-act="rematch">Restart</button><button data-act="menu">Quit to menu</button>' + HELP_BUTTON);
@@ -147,7 +157,12 @@ $('#grid').addEventListener('click', (e) => {
   history.pushState({ game: id }, '');
   howTo(current);
 });
-addEventListener('popstate', () => (help.hidden ? toMenu() : closeHelp()));
+addEventListener('popstate', () => {
+  if (!help.hidden) closeHelp();
+  // A running two-phone match asks before leaving.
+  else if (runner?.back?.()) history.pushState({ game: current.id }, '');
+  else toMenu();
+});
 if (history.state) history.replaceState(null, '');
 
 $('#mute').addEventListener('click', () => {

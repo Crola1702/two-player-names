@@ -7,7 +7,7 @@ import { winLine } from '../js/games/tictactoe.js';
 import { judge, makeDisc, POCKETS, step, S } from '../js/games/carrom.js';
 import { quickest } from '../js/games/duel.js';
 import { chart } from '../js/games/music.js';
-import { GAMES } from '../js/games/index.js';
+import { GAMES, GROUPS } from '../js/games/index.js';
 import { hockeyStep, RM, RP, VMAX } from '../js/games/hockey.js';
 import { crawl, queueTurn } from '../js/games/snakes.js';
 import { coverage, paint, WALL } from '../js/games/paint.js';
@@ -19,7 +19,11 @@ test('the games keep their names and order', () => {
     'Musician vs Pianist', 'Italian Mafia Battle', 'Maze Runner', 'Crossy Road', 'Rhythm Hammer', 'Whirlwind Battle',
     'Mommy Attack', 'Meteor Fall', 'Duel', 'Ship Battle', 'Carrom', 'Air Hockey', 'Light Snakes', 'Paint War', 'Connect Four', 'Mini Golf',
     'Guard and Thief', 'Knife Fight', 'Fatal Siege', 'Spike Attacks',
-    'Barrier', 'Checkers', 'Dots and Boxes', 'Hot Potato', 'Knife Thrower', 'Golf', 'Throw', 'Cannon Duel', 'Happy Birds']);
+    'Barrier', 'Checkers', 'Dots and Boxes', 'Hot Potato', 'Knife Thrower', 'Golf', 'Throw', 'Cannon Duel', 'Happy Birds', 'Bunker 1v1']);
+});
+
+test('every game is in exactly one menu group', () => {
+  assert.deepEqual(GROUPS.flatMap((g) => g.ids).sort(), GAMES.map((g) => g.id).sort());
 });
 
 test('maze is perfect, solvable and fair', () => {
@@ -128,7 +132,8 @@ test('service worker precache list equals the files on disk', () => {
 
 test('no absolute URLs and no em dashes', () => {
   const root = new URL('..', import.meta.url);
-  for (const f of ['index.html', 'manifest.webmanifest', 'style.css', 'sw.js', 'js/main.js']) {
+  const added = ['js/net.js', 'js/games/index.js', ...readdirSync(new URL('js/shooter/', root)).map((f) => `js/shooter/${f}`)];
+  for (const f of ['index.html', 'manifest.webmanifest', 'style.css', 'sw.js', 'js/main.js', ...added]) {
     assert.doesNotMatch(readFileSync(new URL(f, root), 'utf8'), /(src|href|url)\s*[=(:]\s*["']\/|\u2014/, f);
   }
 });

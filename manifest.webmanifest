@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Two Player Games",
   "short_name": "2P Games",
-  "description": "34 offline mini-games for two players sharing one phone.",
+  "description": "34 offline mini-games for two players on one phone, plus a 3D duel on two phones.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
