@@ -21,6 +21,7 @@ const FILES = [
   './js/sniper/index.js', './js/sniper/app.js', './js/sniper/bot.js', './js/sniper/render.js', './js/sniper/sim.js',
   './js/bomb/index.js', './js/bomb/app.js', './js/bomb/art.js', './js/bomb/render.js', './js/bomb/sim.js',
   './js/wizards/index.js', './js/wizards/app.js', './js/wizards/bot.js', './js/wizards/glyph.js', './js/wizards/render.js', './js/wizards/sim.js',
+  './js/props/index.js', './js/props/app.js', './js/props/bot.js', './js/props/render.js', './js/props/sim.js',
   './js/duo.js', './js/net.js', './js/shooter/index.js', './js/shooter/app.js', './js/shooter/style.js', './js/shooter/input.js',
   './js/shooter/render.js', './js/shooter/map.js', './js/shooter/sim.js', './js/shooter/sync.js', './js/shooter/bot.js',
   './js/games/hockey.js', './js/games/snakes.js', './js/games/paint.js', './js/games/connect.js', './js/games/golf.js',
