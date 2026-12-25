@@ -173,6 +173,7 @@ export function createView(THREE, { mine, calm }) {
     const sign = label(THREE, String.fromCharCode(65 + i), 0, '#1b1d3a');
     sign.position.set(s.prop.x, 2.55, s.prop.z);
     sign.scale.setScalar(0.85);
+    sign.material.depthTest = true; // never hide a robot from the scope
     scene.add(sign);
     return sign;
   });

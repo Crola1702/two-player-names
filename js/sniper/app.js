@@ -21,13 +21,14 @@ const CSS = `
 #play .sn-jobs { left: 8px; top: 46px; list-style: none; margin: 0; padding: 4px 9px; background: #0b0c1ab0; border-radius: 10px; font-size: 13px; line-height: 1.5; }
 .sn-jobs li.done { opacity: .6; text-decoration: line-through; }
 .sn-jobs li.go { color: #7dffa0; }
+.sn-shots[hidden] { display: none; }
 .sn-shots { left: 8px; top: 46px; background: #0b0c1ab0; border-radius: 10px; padding: 5px 10px; font-size: 14px; display: flex; flex-direction: column; gap: 2px; }
 .sn-shots b { font-size: 19px; letter-spacing: 3px; }
 .sn-msg { left: 0; right: 0; top: 40px; margin: auto; width: fit-content; max-width: 56%; text-align: center; font-size: 17px; font-weight: 900; background: #000c; border-radius: 10px; padding: 4px 12px; }
 .sn-msg:empty { display: none; }
 #play .sn-card { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(430px, 72%); background: #0b0c1aee; border: 3px solid #fff; border-radius: 16px; padding: 10px 16px; text-align: center; display: none; }
-.sn-card.on { display: block; }
-.sn-card.end { top: auto; bottom: 8px; transform: translateX(-50%); }
+#play .sn-card.on { display: block; }
+#play .sn-card.end { top: auto; bottom: 8px; transform: translateX(-50%); }
 .sn-card small { font-size: 13px; opacity: .8; }
 .sn-card h3 { margin: 2px 0 6px; font-size: 22px; font-weight: 900; color: #ffe36b; }
 .sn-card p { margin: 4px 0; font-size: 14px; line-height: 1.35; font-weight: 700; }
@@ -156,7 +157,8 @@ function view({ THREE, hud, mine, calm, solo, act, aim }, controls) {
         put(shots.lastChild, state.shots === 0 ? 'No paint left' : state.reload > COOLDOWN ? `Jammed ${Math.ceil(state.reload / 60)}s` : `Lamps lit ${count(state.lamps)}/4`);
       }
 
-      const showing = state.phase === CARD || state.phase === REVEAL;
+      // The last half card leaves before the result comes up.
+      const showing = state.phase === CARD || (state.phase === REVEAL && !(state.half && state.timer < 6));
       toggle(card, 'on', showing);
       toggle(card, 'end', state.phase === REVEAL);
       if (state.phase === CARD) {
