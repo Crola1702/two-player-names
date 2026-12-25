@@ -353,7 +353,8 @@ export function pair(root, { app, version, title = 'Two phones', signal }) {
     const choose = () => {
       reset();
       show(`<h2>${title}</h2><p>One phone creates the match, the other joins. You will scan each other's screen once.</p>
-        <p>Both phones must be on the <b>same wifi</b>, or one on the other's <b>hotspot</b>. No internet needed.</p>`,
+        <p>Both phones must be on the <b>same wifi</b>, or one on the other's <b>hotspot</b>. No internet needed.</p>
+        ${/Android/.test(navigator.userAgent) ? '<p>First time on Android? Allow <b>Nearby devices</b> for Chrome in the phone settings.</p>' : ''}`,
       [['Create match', create, true], ['Join match', join, true], ['Cancel', abort]]);
     };
 
@@ -362,7 +363,8 @@ export function pair(root, { app, version, title = 'Two phones', signal }) {
         ? `<p>This phone: ${networks(link.code)}<br>Other phone: ${networks(link.remote)}<br>Heard from it: ${link.heard ? 'yes' : 'no'}</p>` : '';
       reset();
       const reason = ERRORS[error?.message] || ERRORS.connect;
-      show(`<h2>Not connected</h2><p>${reason}</p><ul><li>The phones are on different wifi networks (or one is on mobile data).</li>
+      show(`<h2>Not connected</h2><p>${reason}</p><ul><li><b>Android:</b> open Settings, Apps, Chrome, Permissions and allow <b>Nearby devices</b> on both phones. Then close Chrome and open it again.</li>
+        <li>The phones are on different wifi networks (or one is on mobile data).</li>
         <li>Guest, hotel or office wifi often blocks phones from seeing each other: use a hotspot.</li>
         <li>A VPN or private relay is on: turn it off.</li>
         <li>Camera access was denied: allow it on both phones.</li></ul>${details}`,
