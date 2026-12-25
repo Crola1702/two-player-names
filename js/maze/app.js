@@ -35,7 +35,7 @@ const CSS = `
 .hh-msg:empty { display: none; }
 .hh-noise { left: 50%; top: 50%; width: 0; height: 0; display: none; }
 .hh-noise i { position: absolute; left: -16px; top: -110px; width: 32px; height: 32px; line-height: 32px; text-align: center; font-style: normal; font-size: 26px; color: #ffb53a; transform-origin: 16px 110px; }
-.hh-noise span { position: absolute; left: -90px; width: 180px; top: -76px; text-align: center; font-size: 13px; color: #ffd9a0; }
+.hh-noise span { position: absolute; left: -90px; width: 180px; top: -50px; text-align: center; font-size: 13px; color: #ffd9a0; }
 .hh-gather { left: 50%; top: 62%; width: 130px; height: 12px; margin-left: -65px; background: #0b0c1ac0; border: 2px solid #fff; border-radius: 8px; overflow: hidden; display: none; }
 .hh-gather i { display: block; height: 100%; background: #ffd45c; }
 .hh-heart { left: 50%; bottom: 8px; transform: translateX(-50%); display: flex; gap: 6px; align-items: center; background: #0b0c1ac0; border-radius: 14px; padding: 2px 12px; font-size: 14px; white-space: nowrap; }

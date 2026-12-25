@@ -9,7 +9,7 @@ export default {
     'Two phones: one taps "Create match", the other "Join match", then scan each other\'s codes. Same wifi or hotspot.',
     'One match is two halves of up to 100 seconds. One of you explores, the other is the beast, then you swap. Play in landscape.',
     'Both: your left thumb moves, drag on the right to look around. The map shows you, the relics and the gate, never the other player.',
-    'Explorer: take the 4 relics, then leave by the gate at the top. RUN while you have breath. 2 FLARES daze the beast if it is near and in sight.',
+    'Explorer: stand by each of the 4 relics for a moment, then leave by the gate at the top. RUN while you have breath. 2 FLARES daze the beast if it is near and in sight.',
     'Your heart beats faster as the beast gets closer. Running and taking relics makes noise it can hear.',
     'Beast: faster in straight lines, slower to turn. Follow the glowing footprints and the noises. ROOTS block the passage ahead for a few seconds.',
     'Each relic is a point, escaping one more. A tie goes to whoever got theirs sooner. Keys: arrows, Shift (run), Space (flare or roots).',
