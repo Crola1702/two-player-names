@@ -8,6 +8,8 @@ let lost = false;
 let latest = null; // the only view whose scene is alive
 
 const loadThree = () => (lib ||= import('../vendor/three.min.js'));
+/** Render scale for a 2D context transform. The context may be turned 180 degrees, so `a` alone is not the scale. */
+export const pixelRatio = (t) => Math.min(1.75, Math.max(1, Math.hypot(t.a, t.b) || 1));
 
 function getRenderer(THREE) {
   if (renderer && !lost) return renderer;
@@ -27,7 +29,10 @@ function getRenderer(THREE) {
 function release(scene) {
   scene?.traverse((o) => {
     o.geometry?.dispose();
-    for (const m of [o.material].flat()) m?.dispose();
+    for (const m of [o.material].flat()) {
+      m?.map?.dispose();
+      m?.dispose();
+    }
   });
   scene?.clear();
   renderer?.renderLists.dispose();
@@ -62,7 +67,7 @@ export function createView(build) {
         text(g, msg, W / 2, H / 2 - 20, 15, '#fff', Math.PI);
         return false;
       }
-      const ratio = Math.min(2, Math.max(1, g.getTransform().a || 1));
+      const ratio = pixelRatio(g.getTransform());
       if (size !== `${H} ${ratio}`) {
         size = `${H} ${ratio}`;
         renderer.setPixelRatio(ratio);
@@ -99,6 +104,7 @@ export function createView(build) {
     const sun = new THREE.DirectionalLight('#fff4dd', 2.2);
     sun.position.set(5, 7, 2.5);
     scene.add(sun);
+    scene.fog = new THREE.Fog('#1c2150', 20, 70); // a game may change near and far in build()
     Object.assign(view, { THREE, scene, camera: new THREE.PerspectiveCamera(45, 1, 0.1, 200) });
     sync = build(THREE, scene, view.camera);
   }).catch(() => {
@@ -109,3 +115,23 @@ export function createView(build) {
 }
 
 export const mat = (THREE, color, extra) => new THREE.MeshLambertMaterial({ color, flatShading: true, ...extra });
+
+let blobMap = null;
+/** Soft contact shadow lying flat: set its position just above the ground. */
+export function blob(THREE, radius, alpha = 0.35) {
+  if (!blobMap) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 64;
+    const c = canvas.getContext('2d');
+    const fade = c.createRadialGradient(32, 32, 16, 32, 32, 32);
+    fade.addColorStop(0, '#000');
+    fade.addColorStop(1, '#0000');
+    c.fillStyle = fade;
+    c.fillRect(0, 0, 64, 64);
+    blobMap = new THREE.CanvasTexture(canvas); // shared: disposing it only frees the GPU copy
+  }
+  return new THREE.Mesh(
+    new THREE.PlaneGeometry(radius * 2, radius * 2).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map: blobMap, transparent: true, opacity: alpha, depthWrite: false }),
+  );
+}

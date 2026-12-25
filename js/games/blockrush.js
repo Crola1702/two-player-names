@@ -356,7 +356,7 @@ function create(api) {
   function draw() {
     const W = view.clientWidth;
     const H = view.clientHeight;
-    const dpr = Math.min(devicePixelRatio || 1, 2.5);
+    const dpr = Math.min(devicePixelRatio || 1, 2);
     if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);

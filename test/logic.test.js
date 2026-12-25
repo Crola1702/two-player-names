@@ -13,6 +13,8 @@ import { crawl, queueTurn } from '../js/games/snakes.js';
 import { coverage, paint, WALL } from '../js/games/paint.js';
 import { DEPTH, fourInRow, LANES } from '../js/games/connect.js';
 import { BR, CAP, HOLES, roll, speedFor } from '../js/games/golf.js';
+import { cached, clearStamps } from '../js/engine.js';
+import { pixelRatio } from '../js/games/three-view.js';
 
 test('the games keep their names and order', () => {
   assert.deepEqual(GAMES.map((g) => g.name), ['Survival Tile', 'Bomb Man', 'Matching País', 'Tic Tac Toe', 'Assault Survivor',
@@ -259,4 +261,46 @@ test('air hockey puck stays contained under fast mallets', () => {
     for (const m of mallets) assert.ok(Math.hypot(puck.x - m.x, puck.y - m.y) >= RP + RM - 1, 'no overlap');
   }
   assert.ok(goals > 0);
+});
+
+// A stand-in canvas: the cache only needs sizes, a transform and somewhere to scale.
+const fakeGfx = (a, b = 0) => ({ canvas: { width: 4000, height: 4000 }, getTransform: () => ({ a, b, c: -b, d: a }) });
+const withFakeDocument = (run) => {
+  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ({ scale() {} }) }) };
+  try { run(); } finally { clearStamps(); delete globalThis.document; }
+};
+
+test('cached art is painted once per key and again at another scale', () => withFakeDocument(() => {
+  let paints = 0;
+  const paint = () => paints++;
+  const first = cached(fakeGfx(2), 'k', 10, 10, paint);
+  assert.equal(cached(fakeGfx(2), 'k', 10, 10, paint), first);
+  assert.equal(cached(fakeGfx(0, 2), 'k', 10, 10, paint), first, 'rotation keeps the scale');
+  assert.equal(cached(fakeGfx(-2), 'k', 10, 10, paint), first, 'so does a 180 degree turn');
+  assert.equal(paints, 1);
+  assert.equal(first.width, 20);
+  cached(fakeGfx(3), 'k', 10, 10, paint);
+  assert.equal(paints, 2);
+}));
+
+test('cached art is evicted, least recently used first, above the pixel budget', () => withFakeDocument(() => {
+  let paints = 0;
+  const get = (key) => cached(fakeGfx(1), key, 1000, 1500, () => paints++);
+  const a = get('a');
+  const b = get('b');
+  get('a');
+  get('c'); // 4.5M pixels: b goes
+  assert.equal(b.width, 0);
+  assert.equal(a.width, 1000);
+  get('a');
+  assert.equal(paints, 3);
+  clearStamps();
+  assert.equal(a.width, 0);
+}));
+
+test('3D views keep their pixel ratio when the context is turned for red', () => {
+  assert.equal(pixelRatio({ a: 1.5, b: 0 }), 1.5);
+  assert.equal(pixelRatio({ a: -1.5, b: 0 }), 1.5);
+  assert.equal(pixelRatio({ a: 3, b: 0 }), 1.75);
+  assert.equal(pixelRatio({ a: 0.5, b: 0 }), 1);
 });
