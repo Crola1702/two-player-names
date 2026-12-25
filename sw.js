@@ -33,8 +33,12 @@ self.addEventListener('activate', (e) => {
 // Network first so updates reach installed users; cache when offline or slow.
 async function respond(request) {
   const cache = await caches.open(CACHE);
+  // The limit covers only the wait for an answer: a big file may take longer to download.
+  const abort = new AbortController();
+  const limit = setTimeout(() => abort.abort(), 3000);
   try {
-    const res = await fetch(request.url, { cache: 'no-cache', signal: AbortSignal.timeout(3000) });
+    const res = await fetch(request.url, { cache: 'no-cache', signal: abort.signal });
+    clearTimeout(limit);
     if (res.ok) {
       cache.put(request, res.clone()).catch(() => {});
       return res;
