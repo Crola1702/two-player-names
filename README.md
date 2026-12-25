@@ -1,6 +1,6 @@
 # Two Player Games
 
-38 mini-games for two people sharing one phone, plus games for two phones paired by QR code: Bunker 1v1 (3D duel), Kart Sprint (3D race), Sea Battle, Liar's Dice, Draw & Guess and Block Rush. Lantern Deep (dungeon and duel) plays on one phone or two. Plain HTML, CSS and ES modules, no build step, works offline once installed.
+38 mini-games for two people sharing one phone, plus games for two phones paired by QR code: Bunker 1v1 (3D duel), Kart Sprint (3D race), Island Aces (3D dogfight), Sea Battle, Liar's Dice, Draw & Guess and Block Rush. Lantern Deep (dungeon and duel) plays on one phone or two. Plain HTML, CSS and ES modules, no build step, works offline once installed.
 
 Blue plays from the bottom, red from the top. Keyboard fallback: blue uses arrows + Enter, red uses WASD + Space.
 
