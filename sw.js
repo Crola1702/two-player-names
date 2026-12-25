@@ -1,6 +1,6 @@
 // The github.io origin is shared with other projects: only touch caches with our prefix.
 const PREFIX = 'two-player-names-';
-const CACHE = `${PREFIX}v3`;
+const CACHE = `${PREFIX}v4`;
 const FILES = [
   './', './index.html', './style.css', './manifest.webmanifest',
   './js/main.js', './js/engine.js', './js/games/index.js',
@@ -16,6 +16,7 @@ const FILES = [
   './js/games/hockey.js', './js/games/snakes.js', './js/games/paint.js', './js/games/connect.js', './js/games/golf.js',
   './js/games/thief.js', './js/games/knifefight.js', './js/games/siege.js', './js/games/spikes.js',
   './js/games/barrier.js', './js/games/checkers.js', './js/games/dots.js', './js/games/potato.js', './js/games/knives.js', './js/games/longgolf.js', './js/games/throw.js', './js/games/cannon.js', './js/games/birds.js', './js/games/ballistics.js',
+  './js/games/drawguess.js', './js/games/drawguess-words.js', './js/games/blockrush.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png',
 ];
 

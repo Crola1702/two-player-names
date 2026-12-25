@@ -1,6 +1,6 @@
 # Two Player Games
 
-37 mini-games for two people sharing one phone, plus Bunker 1v1, a 3D duel on two phones. Plain HTML, CSS and ES modules, no build step, works offline once installed.
+37 mini-games for two people sharing one phone, plus games for two phones paired by QR code: Bunker 1v1 (3D duel), Draw & Guess and Block Rush. Plain HTML, CSS and ES modules, no build step, works offline once installed.
 
 Blue plays from the bottom, red from the top. Keyboard fallback: blue uses arrows + Enter, red uses WASD + Space.
 
@@ -8,7 +8,7 @@ Blue plays from the bottom, red from the top. Keyboard fallback: blue uses arrow
 
 The phones connect directly over WebRTC and pair by scanning each other's QR code: no server, so both must be on the same wifi or hotspot. The camera needs HTTPS (or `localhost`).
 
-A new two-phone game calls `pair(root, { app, version, signal })` from `js/net.js`, and exports `{ id, name, icon, rule, control, help, launch }` like `js/shooter/index.js`. Import it in `js/games/index.js`, add it to `GAMES` and to the "Two phones 3D" group. Bump `version` whenever its messages or rules change.
+Flat two-phone games use `twoPhoneGame()` from `js/duo.js`, which handles pairing, rematch and lost connections. Other games call `pair(root, { app, version, signal })` from `js/net.js`, and export `{ id, name, icon, rule, control, help, launch }` like `js/shooter/index.js`. Import it in `js/games/index.js`, add it to `GAMES` and to the "Two phones" group. Bump `version` whenever its messages or rules change.
 
 ## Run
 

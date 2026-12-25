@@ -20,7 +20,7 @@ test('the games keep their names and order', () => {
     'Mommy Attack', 'Meteor Fall', 'Duel', 'Ship Battle', 'Carrom', 'Air Hockey', 'Light Snakes', 'Paint War', 'Connect Four', 'Mini Golf',
     'Guard and Thief', 'Knife Fight', 'Fatal Siege', 'Spike Attacks',
     'Barrier', 'Checkers', 'Dots and Boxes', 'Hot Potato', 'Knife Thrower', 'Golf', 'Throw', 'Cannon Duel', 'Happy Birds', 'Bunker 1v1',
-    'Ball Sumo', 'Bowling', 'Block Tower']);
+    'Ball Sumo', 'Bowling', 'Block Tower', 'Draw & Guess', 'Block Rush']);
 });
 
 test('every game is in exactly one menu group', () => {
