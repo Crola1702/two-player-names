@@ -529,6 +529,9 @@ export function runGame(def, root, { onEnd, onPause }) {
     const s = Math.min(w / W, h / H) || 1;
     if (view.dpr * view.s !== dpr * s) clearStamps();
     view = { s, x: (w - W * s) / 2, y: (h - H * s) / 2, dpr };
+    // The default background (style.css) lies behind the playfield only.
+    canvas.style.backgroundSize = `${W * s}px ${H * s}px`;
+    canvas.style.backgroundPosition = `${view.x}px ${view.y}px`;
     dirty = true;
   };
   const observer = new ResizeObserver(resize);
@@ -538,7 +541,6 @@ export function runGame(def, root, { onEnd, onPause }) {
   game = def.create(api);
   sfx('tap');
 
-  const sky = (c) => backdrop(c, W, H, '#1c1f42', '#12132a');
   // Quality fallback: two slow stretches of 90 frames lower the resolution, once, for this game.
   let spent = 0;
   let frames = 0;
@@ -604,15 +606,16 @@ export function runGame(def, root, { onEnd, onPause }) {
     }
     dirty = false;
     const { s, x, y, dpr } = view;
-    // No clearRect: the clipped playfield is painted over completely every time.
     g.setTransform(1, 0, 0, 1, 0, 0);
+    // An `opaque` game paints the whole playfield itself. Any other one shows the CSS background,
+    // which costs nothing per frame, unlike blitting a full-screen picture.
+    if (!def.opaque) g.clearRect(0, 0, canvas.width, canvas.height);
     g.setTransform(dpr * s, 0, 0, dpr * s, dpr * x, dpr * y);
     g.save();
     g.beginPath();
     g.rect(0, 0, W, H);
     g.clip();
-    if (!def.opaque) layer(g, '~bg', H, sky, true);
-    else if (shake) { // the shaken picture uncovers its edges
+    if (def.opaque && shake) { // the shaken picture uncovers its edges
       g.fillStyle = BG;
       g.fillRect(0, 0, W, H);
     }
