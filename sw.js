@@ -1,6 +1,6 @@
 // The github.io origin is shared with other projects: only touch caches with our prefix.
 const PREFIX = 'two-player-names-';
-const CACHE = `${PREFIX}v10`;
+const CACHE = `${PREFIX}v11`;
 const FILES = [
   './', './index.html', './style.css', './manifest.webmanifest',
   './js/main.js', './js/engine.js', './js/games/index.js',
@@ -13,6 +13,8 @@ const FILES = [
   './js/games/three-view.js', './js/games/sumo.js', './js/games/bowling.js', './js/games/tower.js',
   './js/games/seabattle.js', './js/games/liarsdice.js',
   './js/dungeon/ai.js', './js/dungeon/app.js', './js/dungeon/data.js', './js/dungeon/gen.js', './js/dungeon/index.js', './js/dungeon/link.js', './js/dungeon/render.js', './js/dungeon/rules.js', './js/dungeon/run.js', './js/dungeon/style.js',
+  './js/duo3d.js', './js/duo3d-input.js', './js/duo3d-sync.js',
+  './js/karts/index.js', './js/karts/app.js', './js/karts/bot.js', './js/karts/render.js', './js/karts/sim.js', './js/karts/track.js',
   './js/duo.js', './js/net.js', './js/shooter/index.js', './js/shooter/app.js', './js/shooter/style.js', './js/shooter/input.js',
   './js/shooter/render.js', './js/shooter/map.js', './js/shooter/sim.js', './js/shooter/sync.js', './js/shooter/bot.js',
   './js/games/hockey.js', './js/games/snakes.js', './js/games/paint.js', './js/games/connect.js', './js/games/golf.js',
