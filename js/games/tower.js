@@ -1,5 +1,5 @@
 import { clamp, COLORS, NAMES, text, W } from '../engine.js';
-import { createView, mat } from './three-view.js';
+import { blob, createView, mat } from './three-view.js';
 
 export const START_LEVELS = 10;
 export const TURN = 30;
@@ -121,27 +121,63 @@ const spot = (i, k) => (axisOf(i) ? [0, i * BH + BH / 2, k - 1] : [k - 1, i * BH
 const size = (i) => (axisOf(i) ? [2.96, BH - 0.05, 0.9] : [0.9, BH - 0.05, 2.96]);
 const WOOD = ['#e8b877', '#d99f5c', '#f1c98d'];
 
+/** A block with darker end grain and a shade towards its underside, so that stacked blocks separate. */
+function blockGeometry(THREE, axis) {
+  const g = new THREE.BoxGeometry(...size(axis));
+  const { position, normal } = g.attributes;
+  const color = new Float32Array(position.count * 3);
+  for (let i = 0; i < position.count; i++) {
+    const end = Math.abs(axis ? normal.getX(i) : normal.getZ(i)) > 0.5;
+    color.fill((end ? 0.72 : 1) * (position.getY(i) < 0 ? 0.68 : 1), i * 3, i * 3 + 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(color, 3));
+  return g;
+}
+
 const scene3d = (get) => createView((THREE, scene, camera) => {
   const world = new THREE.Group();
   scene.add(world);
-  const floor = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.4, 0.3, 24), mat(THREE, '#4a55a8'));
-  floor.position.y = -0.16;
-  scene.add(floor);
-  const geo = [new THREE.BoxGeometry(...size(0)), new THREE.BoxGeometry(...size(1))];
+  // A round table: rim, green cloth and the shade of the tower on it.
+  for (const [radius, depth, y, color] of [[4.4, 0.3, -0.17, '#6b4128'], [4.05, 0.3, -0.16, '#2c5c4c']]) {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, depth, 32), mat(THREE, color));
+    m.position.y = y;
+    scene.add(m);
+  }
+  const shade = blob(THREE, 2.9, 0.55);
+  shade.position.y = 0.002;
+  scene.add(shade);
+  const geo = [blockGeometry(THREE, 0), blockGeometry(THREE, 1)];
   const edges = geo.map((g) => new THREE.EdgesGeometry(g));
-  const line = new THREE.LineBasicMaterial({ color: '#4a2a10' });
+  // One object draws the outline of every block: one draw call in place of thirty.
+  const corners = edges.map((e) => e.attributes.position.array);
+  const outline = new THREE.BufferGeometry();
+  const lines = new THREE.BufferAttribute(new Float32Array(START_LEVELS * 3 * corners[0].length), 3);
+  outline.setAttribute('position', lines.setUsage(THREE.DynamicDrawUsage));
+  const wire = new THREE.LineSegments(outline, new THREE.LineBasicMaterial({ color: '#4a2a10' }));
+  wire.frustumCulled = false;
+  world.add(wire);
+  const corner = new THREE.Vector3();
+  function traceEdges(meshes) {
+    let n = 0;
+    for (const m of meshes.values()) {
+      if (!m.visible) continue;
+      m.updateMatrix();
+      const from = corners[m.userData.axis];
+      for (let i = 0; i < from.length; i += 3, n += 3) corner.fromArray(from, i).applyMatrix4(m.matrix).toArray(lines.array, n);
+    }
+    outline.setDrawRange(0, n / 3);
+    lines.needsUpdate = true;
+  }
   const meshes = new Map(); // block -> mesh
   const meshFor = (block, i, id) => {
     let m = meshes.get(block);
     if (!m) {
-      m = new THREE.Mesh(geo[axisOf(i)], mat(THREE, WOOD[id % 3]));
-      m.add(new THREE.LineSegments(edges[axisOf(i)], line));
+      m = new THREE.Mesh(geo[axisOf(i)], mat(THREE, WOOD[id % 3], { vertexColors: true }));
       m.userData.axis = axisOf(i);
       meshes.set(block, m);
       world.add(m);
     } else if (m.userData.axis !== axisOf(i)) {
       m.geometry = geo[axisOf(i)];
-      m.children[0].geometry = edges[axisOf(i)];
       m.userData.axis = axisOf(i);
     }
     return m;
@@ -202,6 +238,7 @@ const scene3d = (get) => createView((THREE, scene, camera) => {
         }
       }
     }
+    traceEdges(meshes);
     const top = topSlots(t);
     ghosts.forEach((m, k) => {
       m.visible = placing && top.free.includes(k);
