@@ -1,4 +1,4 @@
-import { avatar, box, bump, clamp, COLORS, disc, rand, text, W, winnerOf } from '../engine.js';
+import { avatar, box, bump, cached, clamp, COLORS, disc, rand, shadow, text, W, winnerOf } from '../engine.js';
 
 const CELL = 15;
 const BRUSH = 15;
@@ -10,7 +10,11 @@ export function paint(cells, cols, brushes) {
     if (cells[i] === WALL) continue;
     const x = ((i % cols) + 0.5) * CELL;
     const y = (Math.floor(i / cols) + 0.5) * CELL;
-    const [a, b] = brushes.map((s) => !!s && Math.hypot(s.x - x, s.y - y) < s.r);
+    const s = brushes[0];
+    const t = brushes[1];
+    // The box test first: most cells are far away, and hypot on each of them allocates.
+    const a = !!s && Math.abs(s.x - x) < s.r && Math.abs(s.y - y) < s.r && Math.hypot(s.x - x, s.y - y) < s.r;
+    const b = !!t && Math.abs(t.x - x) < t.r && Math.abs(t.y - y) < t.r && Math.hypot(t.x - x, t.y - y) < t.r;
     if (a !== b) cells[i] = a ? 1 : 2;
   }
 }
@@ -21,6 +25,41 @@ export function coverage(cells) {
   for (const c of cells) n[c]++;
   const floor = cells.length - n[WALL] || 1;
   return [n[1] / floor, n[2] / floor];
+}
+
+/** One floor cell. Paint shines along the sides that meet anything else: a wet edge. */
+function paintCell(c, cells, cols, i) {
+  const v = cells[i];
+  const x = (i % cols) * CELL;
+  const y = Math.floor(i / cols) * CELL;
+  if (v === WALL) {
+    box(c, x, y, CELL, CELL, '#c28d4b', 0);
+    box(c, x + 2, y + 2, CELL - 4, CELL - 4, '#a8743a', 2);
+    disc(c, x + CELL / 2, y + CELL / 2, 1.5, '#f0d9a8');
+    return;
+  }
+  c.fillStyle = v === 1 ? '#2a73c4' : v === 2 ? '#c33646' : '#2a2c44';
+  c.fillRect(x, y, CELL, CELL);
+  if (!v) {
+    c.fillStyle = '#ffffff0d';
+    c.fillRect(x, y, CELL, 1);
+    c.fillRect(x, y, 1, CELL);
+    return;
+  }
+  if (v === 1) disc(c, x + CELL / 2, y + CELL / 2, 2.2, '#ffffff66');
+  else {
+    c.strokeStyle = '#ffffff55';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(x + 2, y + CELL - 2);
+    c.lineTo(x + CELL - 2, y + 2);
+    c.stroke();
+  }
+  c.fillStyle = v === 1 ? '#79bcff' : '#ff8591';
+  if (i >= cols && cells[i - cols] !== v) c.fillRect(x, y, CELL, 2);
+  if (cells[i + cols] !== v) c.fillRect(x, y + CELL - 2, CELL, 2);
+  if (i % cols && cells[i - 1] !== v) c.fillRect(x, y, 2, CELL);
+  if (i % cols < cols - 1 && cells[i + 1] !== v) c.fillRect(x + CELL - 2, y, 2, CELL);
 }
 
 export default {
@@ -53,6 +92,35 @@ export default {
     const rects = walls.map((r) => r.map((v) => v * CELL));
     const players = [0, 1].map((p) => ({ x: W / 2, y: p ? 30 : height - 30, fast: 0 }));
     let items = [];
+    // What the cached floor shows; only cells that differ are painted again.
+    const shown = new Uint8Array(cells.length).fill(255);
+    const dirty = new Uint8Array(cells.length);
+    const look = [{ dx: 0, dy: -1 }, { dx: 0, dy: 1 }]; // eyes only
+    const forget = () => shown.fill(255);
+    function floor(g) {
+      const img = cached(g, 'paint|floor', W, height, forget, true);
+      const n = cells.length;
+      for (let i = 0; i < n; i++) {
+        if (shown[i] === cells[i]) continue;
+        shown[i] = cells[i];
+        // The neighbours' wet edges change with it.
+        dirty[i] = 1;
+        if (i % cols) dirty[i - 1] = 1;
+        if (i % cols < cols - 1) dirty[i + 1] = 1;
+        if (i >= cols) dirty[i - cols] = 1;
+        if (i + cols < n) dirty[i + cols] = 1;
+      }
+      const c = img.getContext('2d');
+      for (let i = 0; i < n; i++) {
+        if (!dirty[i]) continue;
+        dirty[i] = 0;
+        paintCell(c, cells, cols, i);
+      }
+      const smooth = g.imageSmoothingEnabled;
+      g.imageSmoothingEnabled = false; // it maps 1:1, as layers do
+      g.drawImage(img, 0, 0, W, height);
+      g.imageSmoothingEnabled = smooth;
+    }
     let time = 60;
     let next = 4;
     return {
@@ -72,6 +140,7 @@ export default {
         }
         players.forEach((pl, p) => {
           const s = api.stick(p);
+          if (s.x || s.y) { look[p].dx = s.x; look[p].dy = s.y; }
           pl.fast -= dt;
           const v = pl.fast > 0 ? 210 : 135;
           pl.x = clamp(pl.x + s.x * v * dt, 10, W - 10);
@@ -100,33 +169,25 @@ export default {
       draw(g) {
         g.save();
         g.translate(0, top);
-        box(g, 0, 0, W, height, '#2a2c44', 0);
-        for (let i = 0; i < cells.length; i++) {
-          const c = cells[i];
-          if (!c) continue;
-          const x = (i % cols) * CELL;
-          const y = Math.floor(i / cols) * CELL;
-          if (c === WALL) {
-            box(g, x, y, CELL, CELL, '#c28d4b', 0);
-            box(g, x + 2, y + 2, CELL - 4, CELL - 4, '#a8743a', 2);
-            continue;
-          }
-          box(g, x, y, CELL, CELL, c === 1 ? '#2a73c4' : '#c33646', 0);
-          if (c === 1) disc(g, x + CELL / 2, y + CELL / 2, 2.2, '#ffffff66');
-          else {
-            g.strokeStyle = '#ffffff55';
-            g.lineWidth = 2;
-            g.beginPath();
-            g.moveTo(x + 2, y + CELL - 2);
-            g.lineTo(x + CELL - 2, y + 2);
-            g.stroke();
-          }
-        }
+        floor(g);
         for (const i of items) {
-          disc(g, i.x, i.y, 14, '#fff');
+          shadow(g, i.x, i.y + 2, 14, 0.5);
+          disc(g, i.x, i.y, 14, '#12132a');
+          disc(g, i.x, i.y, 12.5, '#fff');
           text(g, i.kind, i.x, i.y + 1, 17);
         }
-        players.forEach((pl, p) => avatar(g, pl.x, pl.y, 12, p));
+        players.forEach((pl, p) => {
+          // The brush: what is painted right now.
+          g.beginPath();
+          g.arc(pl.x, pl.y, BRUSH, 0, 7);
+          g.lineWidth = 4;
+          g.strokeStyle = '#0b0c1a88';
+          g.stroke();
+          g.lineWidth = 2;
+          g.strokeStyle = COLORS[p];
+          g.stroke();
+          avatar(g, pl.x, pl.y, 12, p, look[p]);
+        });
         g.restore();
       },
     };
