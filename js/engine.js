@@ -37,28 +37,187 @@ export function box(g, x, y, w, h, color, radius = 6) {
   g.roundRect(x, y, w, h, radius);
   g.fill();
 }
-export function text(g, str, x, y, size = 16, color = '#fff', rot = 0) {
+// ---------- offscreen cache ----------
+const stamps = new Map(); // id -> canvas, least recently used first
+const BUDGET = 4_000_000; // pixels, 16 MB of RGBA
+let stampPixels = 0;
+
+function drop(id, c) {
+  stamps.delete(id);
+  stampPixels -= c.width * c.height;
+  c.width = c.height = 0; // iOS frees the memory only then
+}
+export function clearStamps() {
+  for (const [id, c] of stamps) drop(id, c);
+}
+/**
+ * Canvas for `key` at the pixel scale of g; paint(c) runs once, in logical units 0..w, 0..h.
+ * `key` must name everything that changes the art. Draw the result at once: a later call may evict it.
+ */
+export function cached(g, key, w, h, paint) {
+  const t = g.getTransform();
+  // The longer axis, so a flip or squash along one axis does not repaint on every frame.
+  const scale = Math.max(Math.hypot(t.a, t.b), Math.hypot(t.c, t.d));
+  const limit = Math.min(BUDGET, g.canvas?.width * g.canvas?.height || BUDGET);
+  const k = Math.min(scale, Math.sqrt(limit / (w * h)));
+  const id = `${key}|${w}|${h}|${k.toFixed(2)}`;
+  let c = stamps.get(id);
+  if (c) {
+    stamps.delete(id);
+    stamps.set(id, c);
+    return c;
+  }
+  c = document.createElement('canvas');
+  c.width = Math.max(1, Math.ceil(w * k));
+  c.height = Math.max(1, Math.ceil(h * k));
+  const cg = c.getContext('2d');
+  cg.scale(c.width / w, c.height / h); // fills the rounded-up canvas, so a full layer has no soft edge
+  paint(cg);
+  stamps.set(id, c);
+  stampPixels += c.width * c.height;
+  for (const [old, o] of stamps) {
+    if (stampPixels <= BUDGET || o === c) break;
+    drop(old, o);
+  }
+  return c;
+}
+/** Draws the cached art centred on x, y. */
+export function stamp(g, key, x, y, w, h, paint, rot = 0) {
+  const img = cached(g, key, w, h, paint);
+  if (!rot) return g.drawImage(img, x - w / 2, y - h / 2, w, h);
   g.save();
   g.translate(x, y);
   g.rotate(rot);
+  g.drawImage(img, -w / 2, -h / 2, w, h);
+  g.restore();
+}
+/** A cached full-width picture from the top of the playfield. */
+export const layer = (g, key, h, paint) => stamp(g, key, W / 2, h / 2, W, h, paint);
+
+/** Vertical gradient, an optional low-contrast motif and a vignette. Call it inside layer(). */
+export function backdrop(c, w, h, top, bottom, motif) {
+  const sky = c.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, top);
+  sky.addColorStop(1, bottom);
+  c.fillStyle = sky;
+  c.fillRect(0, 0, w, h);
+  if (motif) {
+    c.save();
+    motif(c);
+    c.restore();
+  }
+  const far = Math.hypot(w, h) / 2;
+  const edge = c.createRadialGradient(w / 2, h / 2, far * 0.5, w / 2, h / 2, far);
+  edge.addColorStop(0, '#0000');
+  edge.addColorStop(1, '#0006');
+  c.fillStyle = edge;
+  c.fillRect(0, 0, w, h);
+}
+
+/** Round sprite of one colour, solid up to `core` of its radius and fading out after it. */
+function soft(g, x, y, r, color, core) {
+  const img = cached(g, `soft|${color}|${core}`, 64, 64, (c) => {
+    c.fillStyle = color;
+    c.fillRect(0, 0, 64, 64);
+    const fade = c.createRadialGradient(32, 32, 32 * core, 32, 32, 32);
+    fade.addColorStop(0, '#000');
+    fade.addColorStop(1, '#0000');
+    c.globalCompositeOperation = 'destination-in';
+    c.fillStyle = fade;
+    c.fillRect(0, 0, 64, 64);
+  });
+  g.drawImage(img, x - r, y - r, r * 2, r * 2);
+}
+/** Contact shadow under a body of radius r. */
+export function shadow(g, x, y, r, alpha = 0.35) {
+  const before = g.globalAlpha;
+  g.globalAlpha = before * alpha;
+  soft(g, x, y, r * 1.15, '#000', 0.65);
+  g.globalAlpha = before;
+}
+export const glow = (g, x, y, r, color) => soft(g, x, y, r, color, 0);
+
+// ---------- text and players ----------
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const EMOJI = /^\p{Extended_Pictographic}\uFE0F?$/u;
+
+function write(g, str, x, y, size, color) {
   g.font = `900 ${size}px system-ui, sans-serif`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillStyle = color;
-  g.fillText(str, 0, 0);
+  g.fillText(str, x, y);
+}
+export function text(g, str, x, y, size = 16, color = '#fff', rot = 0) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(rot);
+  if (EMOJI.test(str)) {
+    // Colour emoji are slow to rasterise: paint once per size step, in a box twice the size so nothing is cut.
+    const b = Math.max(4, Math.ceil(size / 4) * 4);
+    const img = cached(g, `e|${str}|${color}|${b}`, b * 2, b * 2, (c) => write(c, str, b, b, b, color));
+    g.drawImage(img, -size, -size, size * 2, size * 2);
+  } else write(g, str, 0, 0, size, color);
   g.restore();
 }
-/** Players differ by shape (circle vs square) and number, not only by colour. */
-export function avatar(g, x, y, r, p) {
+
+/** Body of radius R centred on 0, 0, lit from above as its owner sees it. */
+function paintAvatar(c, R, p) {
+  const shape = (dy) => {
+    c.beginPath();
+    if (p) c.roundRect(-R * 0.9, dy - R * 0.9, R * 1.8, R * 1.8, R * 0.25);
+    else c.arc(0, dy, R, 0, 7);
+  };
+  c.save();
+  if (p) c.rotate(Math.PI);
+  shape(0);
+  c.clip();
+  c.fillStyle = COLORS[p];
+  c.fillRect(-R, -R, R * 2, R * 2);
+  c.fillStyle = '#0005';
+  c.fillRect(-R, -R, R * 2, R * 2);
+  shape(-Math.min(2.5, R * 0.25));
+  c.fillStyle = COLORS[p];
+  c.fill();
+  disc(c, 0, -R * 0.1, R * 0.62, '#ffffff26');
+  c.restore();
+  c.save();
+  if (p) c.rotate(Math.PI);
+  shape(0);
+  c.lineWidth = 2;
+  c.strokeStyle = '#fff';
+  c.stroke();
+  c.restore();
+  text(c, String(p + 1), 0, 1, R * 1.1, '#fff', p ? Math.PI : 0);
+}
+/**
+ * Players differ by shape (circle vs square) and number, not only by colour.
+ * dx, dy: unit direction of movement (the eyes follow it). squash: -0.12..0.12. lift: height of a jump.
+ */
+export function avatar(g, x, y, r, p, { dx = 0, dy = 0, squash = 0, lift = 0 } = {}) {
+  const R = Math.max(1, Math.round(r));
+  const size = R * 2 + 4; // room for the outline
+  // The ground is below as the owner sees it.
+  shadow(g, x, y + (p ? -lift : lift), r * (1 - Math.min(0.5, lift / (r * 4 || 1))));
+  const body = cached(g, `av|${p}|${R}`, size, size, (c) => {
+    c.translate(size / 2, size / 2);
+    paintAvatar(c, R, p);
+  });
+  const s = squash && !reducedMotion() ? clamp(squash, -0.12, 0.12) : 0;
+  const d = (size * r) / R;
+  g.save();
+  g.translate(x, y);
+  if (s) g.scale(1 + s, 1 - s);
+  g.drawImage(body, -d / 2, -d / 2, d, d);
+  if (r >= 12) {
+    const top = (p ? 1 : -1) * r * 0.6;
+    for (const side of [-1, 1]) disc(g, side * r * 0.3 + dx * 1.5, top + dy * 1.5, r * 0.11, '#0b0c1a');
+  }
+  g.restore();
+  // Callers may rely on the styles the old immediate drawing left behind.
   g.lineWidth = 2;
   g.strokeStyle = '#fff';
   g.fillStyle = COLORS[p];
-  g.beginPath();
-  if (p) g.roundRect(x - r * 0.9, y - r * 0.9, r * 1.8, r * 1.8, r * 0.25);
-  else g.arc(x, y, r, 0, 7);
-  g.fill();
-  g.stroke();
-  text(g, String(p + 1), x, y + 1, r * 1.1, '#fff', p ? Math.PI : 0);
 }
 
 // ---------- sound ----------
@@ -114,8 +273,6 @@ export function swallowClick() {
   const timer = setTimeout(done, 400);
   addEventListener('click', stop, true);
 }
-
-const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------- game runner ----------
 const KEYS = [
