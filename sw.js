@@ -11,7 +11,7 @@ const FILES = [
   './js/vendor/three.min.js', './js/vendor/three.LICENSE.txt',
   './js/vendor/qrcode.js', './js/vendor/qrcode.LICENSE.txt', './js/vendor/jsQR.js', './js/vendor/jsQR.LICENSE.txt',
   './js/games/three-view.js', './js/games/sumo.js', './js/games/bowling.js', './js/games/tower.js',
-  './js/net.js', './js/shooter/index.js', './js/shooter/app.js', './js/shooter/style.js', './js/shooter/input.js',
+  './js/duo.js', './js/net.js', './js/shooter/index.js', './js/shooter/app.js', './js/shooter/style.js', './js/shooter/input.js',
   './js/shooter/render.js', './js/shooter/map.js', './js/shooter/sim.js', './js/shooter/sync.js', './js/shooter/bot.js',
   './js/games/hockey.js', './js/games/snakes.js', './js/games/paint.js', './js/games/connect.js', './js/games/golf.js',
   './js/games/thief.js', './js/games/knifefight.js', './js/games/siege.js', './js/games/spikes.js',
