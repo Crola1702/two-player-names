@@ -146,25 +146,15 @@ export const glow = (g, x, y, r, color) => soft(g, x, y, r, color, 0);
 
 // ---------- text and players ----------
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const EMOJI = /^\p{Extended_Pictographic}\uFE0F?$/u;
-
-function write(g, str, x, y, size, color) {
-  g.font = `900 ${size}px system-ui, sans-serif`;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillStyle = color;
-  g.fillText(str, x, y);
-}
 export function text(g, str, x, y, size = 16, color = '#fff', rot = 0) {
   g.save();
   g.translate(x, y);
   g.rotate(rot);
-  if (EMOJI.test(str)) {
-    // Colour emoji are slow to rasterise: paint once per size step, in a box with room to spare.
-    const b = Math.max(4, Math.ceil(size / 4) * 4);
-    const img = cached(g, `e|${str}|${color}|${b}`, b * 1.5, b * 1.5, (c) => write(c, str, b * 0.75, b * 0.75, b, color));
-    g.drawImage(img, -size * 0.75, -size * 0.75, size * 1.5, size * 1.5);
-  } else write(g, str, 0, 0, size, color);
+  g.font = `900 ${size}px system-ui, sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = color;
+  g.fillText(str, 0, 0);
   g.restore();
 }
 
