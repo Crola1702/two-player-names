@@ -1,9 +1,29 @@
-import { avatar, box, COLORS, disc, rand, text, winnerOf } from '../engine.js';
+import { avatar, backdrop, box, COLORS, disc, layer, rand, shadow, text, winnerOf } from '../engine.js';
+
+const ROOM = { away: '#1f3b33', tell: '#5a4a1f', look: '#5a1f2c' };
+
+/** Kitchen tiles and each kid's table, in the colour that tells what Mom is doing. */
+function kitchen(c, w, h, color) {
+  backdrop(c, w, h, color, color, () => {
+    c.fillStyle = '#ffffff0b';
+    for (let y = 0; y < h; y += 36) for (let x = (y / 36) % 2 ? 36 : 0; x < w; x += 72) c.fillRect(x, y, 36, 36);
+    for (const p of [0, 1]) {
+      c.save();
+      c.translate(w / 2, h / 2);
+      if (p) c.rotate(Math.PI);
+      const y = (h / 2) * 0.74;
+      box(c, -156, y + 30, 312, 14, '#0004', 6);
+      box(c, -156, y + 26, 312, 10, '#8a5f38', 5);
+      c.restore();
+    }
+  });
+}
 
 export default {
   id: 'mommy',
   name: 'Mommy Attack',
   icon: '🍪',
+  opaque: true,
   rule: 'Steal cookies while Mom looks away. First to 100, or most after 45s.',
   control: 'HOLD to grab. Let go before she turns. "!" may be a bluff.',
   help: [
@@ -54,7 +74,7 @@ export default {
         kids.forEach((k, p) => api.status(p, `🍪 ${Math.floor(k.score)} · ${Math.max(0, Math.ceil(time))}s${k.stun > 0 ? ' · CAUGHT!' : ''}`));
       },
       draw(g) {
-        box(g, 0, 0, W, H, state === 'look' ? '#5a1f2c' : state === 'tell' ? '#5a4a1f' : '#1f3b33', 0);
+        layer(g, `mommy|${state}`, H, (c) => kitchen(c, W, H, ROOM[state]), true);
         kids.forEach((k, p) => {
           g.save();
           g.translate(W / 2, H / 2);
@@ -86,7 +106,13 @@ export default {
           text(g, state === 'look' ? 'SHE SEES YOU' : state === 'tell' ? 'UH OH...' : 'MOM IS BUSY', 0, 12, 14, '#ffffffbb');
           // Cookie jar and progress.
           const jy = h * 0.74;
+          g.save();
+          g.translate(0, jy + 26);
+          g.scale(1, 0.25); // lies flat on the table
+          shadow(g, 0, 0, 32, 0.55);
+          g.restore();
           box(g, -28, jy - 20, 56, 46, '#bfe6ff44', 12);
+          box(g, -23, jy - 15, 5, 34, '#ffffff55', 2);
           box(g, -22, jy - 28, 44, 10, '#d94f5c', 4);
           text(g, '🍪', 0, jy + 3, 26);
           if (k.grabbing) text(g, '✋', 30 + Math.sin(time * 25) * 4, jy + 8, 30);
