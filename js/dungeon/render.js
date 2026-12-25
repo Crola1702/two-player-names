@@ -7,7 +7,8 @@ const HALF = Math.PI / 2;
 const TEAM = ['#3b9dff', '#ff4d5e'];
 export const world = (x, y) => [x - (W - 1) / 2, y - (H - 1) / 2];
 
-export function createBoard(THREE, canvas) {
+/** `facing` turns the whole view around the board: Math.PI looks from the far side. */
+export function createBoard(THREE, canvas, facing = 0) {
   // Ask for the context ourselves: three.js logs a console error when it cannot get one.
   const context = canvas.getContext('webgl2', { antialias: true, powerPreference: 'low-power' });
   if (!context) throw new Error('no webgl');
@@ -319,7 +320,8 @@ export function createBoard(THREE, canvas) {
   const corner = new THREE.Vector3();
   function aim() {
     const target = new THREE.Vector3(view.panX, 0, view.panZ);
-    const dir = new THREE.Vector3(Math.sin(view.turn) * Math.cos(PITCH), Math.sin(PITCH), Math.cos(view.turn) * Math.cos(PITCH));
+    const yaw = view.turn + facing;
+    const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(PITCH), Math.sin(PITCH), Math.cos(yaw) * Math.cos(PITCH));
     const set = (d) => {
       camera.position.copy(target).addScaledVector(dir, d);
       camera.lookAt(target);
@@ -356,8 +358,9 @@ export function createBoard(THREE, canvas) {
     view.turn = Math.max(-0.9, Math.min(0.9, view.turn + turn));
     view.zoom = Math.max(1, Math.min(2.6, view.zoom * zoom));
     const reach = view.zoom - 1;
-    view.panX = Math.max(-3 * reach, Math.min(3 * reach, view.panX + dx));
-    view.panZ = Math.max(-4 * reach, Math.min(4 * reach, view.panZ + dz));
+    const side = Math.cos(facing); // drags follow the screen from either side
+    view.panX = Math.max(-3 * reach, Math.min(3 * reach, view.panX + dx * side));
+    view.panZ = Math.max(-4 * reach, Math.min(4 * reach, view.panZ + dz * side));
     aim();
     invalidate();
   }

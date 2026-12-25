@@ -25,6 +25,9 @@ export const CSS = `
 .dd-t0 { --team: #3b9dff; }
 .dd-t1 { --team: #ff4d5e; }
 .dd-t2 { --team: #a06fc0; }
+.dd-mine .dd-bottom { border-top-color: #ffe36b; box-shadow: inset 0 0 0 2px #ffe36b; }
+.dd-quiet { position: absolute; left: 12px; right: 12px; bottom: 170px; z-index: 6; margin: 0 auto; width: fit-content; max-width: 90%; background: #0b0a22f2; border: 2px solid #ffe36b; border-radius: 12px; padding: 8px 14px; font-weight: 800; font-size: 14px; text-align: center; pointer-events: none; }
+.dd-quiet:empty { display: none; }
 
 .dd-top { display: flex; align-items: stretch; gap: 6px; padding: 4px 6px; background: var(--team, #2a2850); }
 .dd-who { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 0 6px; text-shadow: 0 1px 3px #000a; }
