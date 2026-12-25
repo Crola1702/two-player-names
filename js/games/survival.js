@@ -1,5 +1,38 @@
 import { avatar, box, clamp, dist } from '../engine.js';
 
+const FALL = 300; // ms a lost tile takes to drop out of sight
+const FACES = { solid: ['#4a5590', '#2b3160'], cracked: ['#b98a3c', '#6e4c1c'], going: ['#c0532f', '#73261a'] };
+
+/**
+ * Raised stone tile with a side face, cracked unless solid. Plain shapes without overlap: copying a
+ * picture of the whole floor costs more than drawing it.
+ */
+function drawTile(g, x, y, w, h, state) {
+  const [top, side] = FACES[state];
+  g.fillStyle = top; // square corners: rounded ones on every tile cost milliseconds
+  g.fillRect(x + 2, y + 2, w - 4, h - 9);
+  g.fillStyle = side;
+  g.fillRect(x + 4, y + h - 7, w - 8, 5);
+  g.fillStyle = '#ffffff30';
+  g.fillRect(x + 7, y + 3, w - 14, 1.5);
+  if (state === 'solid') return;
+  g.strokeStyle = '#2a1608';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(x + w * 0.2, y + h * 0.2);
+  g.lineTo(x + w * 0.55, y + h * 0.5);
+  g.lineTo(x + w * 0.4, y + h * 0.76);
+  g.moveTo(x + w * 0.55, y + h * 0.5);
+  g.lineTo(x + w * 0.85, y + h * 0.4);
+  if (state === 'going') {
+    g.moveTo(x + w * 0.55, y + h * 0.5);
+    g.lineTo(x + w * 0.62, y + h * 0.14);
+    g.moveTo(x + w * 0.4, y + h * 0.7);
+    g.lineTo(x + w * 0.1, y + h * 0.6);
+  }
+  g.stroke();
+}
+
 export default {
   id: 'survival',
   name: 'Survival Tile',
@@ -21,6 +54,8 @@ export default {
     const th = H / rows;
     const tiles = Array.from({ length: cols * rows }, () => ({ crack: null }));
     const players = [0, 1].map((p) => ({ x: p ? tw * 1.5 : W - tw * 1.5, y: p ? th * 1.5 : H - th * 1.5 }));
+    const look = [{ dx: 0, dy: -1 }, { dx: 0, dy: 1 }];
+    const still = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     let time = 0;
     let next = 1.5;
     const crack = (i, t) => { if (tiles[i].crack === null) tiles[i].crack = t; };
@@ -40,6 +75,7 @@ export default {
         }
         players.forEach((pl, p) => {
           const s = api.stick(p);
+          if (s.x || s.y) { look[p].dx = s.x; look[p].dy = s.y; }
           pl.x = clamp(pl.x + s.x * 135 * dt, 8, W - 8);
           pl.y = clamp(pl.y + s.y * 135 * dt, 8, H - 8);
         });
@@ -59,7 +95,11 @@ export default {
           crack(i, 0.8);
           return tiles[i].crack <= 0;
         });
-        tiles.forEach((t) => { if (t.crack > 0) t.crack -= dt; });
+        tiles.forEach((t) => {
+          if (!(t.crack > 0)) return;
+          t.crack -= dt;
+          if (t.crack <= 0) t.fell = performance.now(); // drawing only
+        });
         if (fell[0] || fell[1]) {
           fell.forEach((f, p) => f && api.burst(players[p].x, players[p].y, '#c9a', 20));
           api.shake(8);
@@ -71,25 +111,21 @@ export default {
         api.status(1, left);
       },
       draw(g) {
+        const now = performance.now();
         tiles.forEach((t, i) => {
           const x = (i % cols) * tw;
           const y = Math.floor(i / cols) * th;
-          if (t.crack !== null && t.crack <= 0) return box(g, x + 2, y + 2, tw - 4, th - 4, '#06060f');
-          const cracking = t.crack !== null;
-          box(g, x + 2, y + 2, tw - 4, th - 4, cracking ? (t.crack < 0.35 ? '#c0532f' : '#b98a3c') : '#4a5590');
-          if (cracking) {
-            g.strokeStyle = '#2a1608';
-            g.lineWidth = 2;
-            g.beginPath();
-            g.moveTo(x + tw * 0.2, y + th * 0.2);
-            g.lineTo(x + tw * 0.55, y + th * 0.5);
-            g.lineTo(x + tw * 0.4, y + th * 0.8);
-            g.moveTo(x + tw * 0.55, y + th * 0.5);
-            g.lineTo(x + tw * 0.85, y + th * 0.4);
-            g.stroke();
-          }
+          const gone = t.crack !== null && t.crack <= 0;
+          if (!gone) return drawTile(g, x, y, tw, th, t.crack === null ? 'solid' : t.crack < 0.35 ? 'going' : 'cracked');
+          box(g, x + 2, y + 2, tw - 4, th - 4, '#1a1b30');
+          box(g, x + 5, y + 7, tw - 10, th - 12, '#05050c', 5);
+          const left = still ? 0 : 1 - (now - t.fell) / FALL;
+          if (left <= 0) return;
+          g.globalAlpha = left;
+          drawTile(g, x + (tw * (1 - left)) / 2, y + (th * (1 - left)) / 2, tw * left, th * left, 'going');
+          g.globalAlpha = 1;
         });
-        players.forEach((pl, p) => avatar(g, pl.x, pl.y, 14, p));
+        players.forEach((pl, p) => avatar(g, pl.x, pl.y, 14, p, look[p]));
       },
     };
   },
