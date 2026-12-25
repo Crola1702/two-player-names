@@ -1,5 +1,5 @@
 import { clamp, COLORS, NAMES, text, W, winnerOf } from '../engine.js';
-import { createView, mat } from './three-view.js';
+import { blob, createView, mat } from './three-view.js';
 
 export const FRAMES = 5;
 export const HALF = 0.53; // half lane width
@@ -212,6 +212,40 @@ export function swipeThrow(path) {
 }
 
 // ---------- rendering ----------
+/** A canvas texture painted once. */
+function painted(THREE, w, h, paint) {
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  paint(canvas.getContext('2d'));
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return map;
+}
+/** Maple boards along the lane, a few shades apart. */
+function planks(c) {
+  const shades = ['#dcab69', '#d4a05c', '#e2b475', '#d9a866', '#cf9a57'];
+  for (let i = 0; i < 16; i++) {
+    c.fillStyle = shades[(i * 7 + (i >> 2)) % shades.length];
+    c.fillRect(i * 8, 0, 8, 256);
+    c.fillStyle = '#7a4a2233';
+    c.fillRect(i * 8, 0, 1, 256);
+    c.fillRect(i * 8, (i * 89) % 256, 8, 1);
+  }
+}
+/** The pit behind the pins: dark enough for white pins, with a warm light over them. */
+function pit(c) {
+  c.fillStyle = '#10132e';
+  c.fillRect(0, 0, 256, 128);
+  const lamp = c.createRadialGradient(128, 0, 4, 128, 0, 120);
+  lamp.addColorStop(0, '#6a5a9a');
+  lamp.addColorStop(1, '#6a5a9a00');
+  c.fillStyle = lamp;
+  c.fillRect(0, 0, 256, 128);
+  c.fillStyle = '#ffffff14';
+  for (let x = 12; x < 256; x += 26) c.fillRect(x, 0, 3, 128);
+}
+
 const scene3d = (get) => createView((THREE, scene, camera) => {
   const box = (w, h, d, color, x, y, z) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(THREE, color));
@@ -220,10 +254,14 @@ const scene3d = (get) => createView((THREE, scene, camera) => {
     return m;
   };
   const long = HEAD + 3;
-  box(HALF * 2, 0.1, long, '#d9a866', 0, -0.05, 1 - long / 2);
+  box(HALF * 2, 0.1, long, '#ffffff', 0, -0.05, 1 - long / 2).material.map = painted(THREE, 128, 256, planks);
   for (const s of [-1, 1]) {
     box(0.18, 0.04, long, '#3a3f55', s * (HALF + 0.09), -0.1, 1 - long / 2);
-    box(0.08, 0.2, long, '#7d88d8', s * (HALF + 0.22), 0, 1 - long / 2);
+    box(0.08, 0.2, long, '#56609f', s * (HALF + 0.22), 0, 1 - long / 2);
+    // A light strip along each wall.
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.02, long), new THREE.MeshBasicMaterial({ color: '#9fe8ff' }));
+    strip.position.set(s * (HALF + 0.2), 0.11, 1 - long / 2);
+    scene.add(strip);
   }
   box(HALF * 2, 0.012, 0.05, '#c0392b', 0, 0.002, 0);
   for (let i = -2; i <= 2; i++) {
@@ -234,19 +272,34 @@ const scene3d = (get) => createView((THREE, scene, camera) => {
   }
   box(1.9, 0.8, 0.1, '#141838', 0, 0.2, -(HEAD + 2));
   box(1.9, 0.16, 0.12, '#ffcf4a', 0, 0.68, -(HEAD + 1.95));
-  const profile = [[0, 0], [0.038, 0], [0.058, 0.07], [0.062, 0.12], [0.05, 0.19], [0.028, 0.255], [0.03, 0.29], [0.038, 0.33], [0.028, 0.37], [0, PH]].map(([x, y]) => new THREE.Vector2(x, y));
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(1.86, 0.76), new THREE.MeshBasicMaterial({ map: painted(THREE, 256, 128, pit) }));
+  back.position.set(0, 0.22, -(HEAD + 1.94));
+  scene.add(back);
+  const profile = [[0, 0], [0.038, 0], [0.058, 0.07], [0.062, 0.12], [0.05, 0.19], [0.028, 0.255], [0.029, 0.257], [0.031, 0.283], [0.03, 0.29], [0.038, 0.33], [0.028, 0.37], [0, PH]].map(([x, y]) => new THREE.Vector2(x, y));
   const pinGeo = new THREE.LatheGeometry(profile, 10);
-  const white = mat(THREE, '#ffffff', { emissive: '#333333' });
-  const stripeGeo = new THREE.CylinderGeometry(0.031, 0.031, 0.025, 10, 1, true);
-  const red = mat(THREE, '#e0283c');
+  // The stripe is painted into the pin, which saves one draw call per pin.
+  const { position } = pinGeo.attributes;
+  const paint = new Float32Array(position.count * 3);
+  const stripe = new THREE.Color('#d0102a');
+  for (let i = 0; i < position.count; i++) {
+    const y = position.getY(i);
+    paint.set(y > 0.256 && y < 0.284 ? [stripe.r, stripe.g, stripe.b] : [1, 1, 1], i * 3);
+  }
+  pinGeo.setAttribute('color', new THREE.BufferAttribute(paint, 3));
+  const white = mat(THREE, '#ffffff', { emissive: '#222222', vertexColors: true });
   const pins = Array.from({ length: 10 }, () => {
-    const g = new THREE.Group();
-    const stripe = new THREE.Mesh(stripeGeo, red);
-    stripe.position.y = 0.27;
-    g.add(new THREE.Mesh(pinGeo, white), stripe);
-    scene.add(g);
-    return g;
+    const m = new THREE.Mesh(pinGeo, white);
+    scene.add(m);
+    return m;
   });
+  // Contact shadows of the ten pins and the ball in a single draw call.
+  const soft = blob(THREE, 1, 0.45);
+  const shadows = new THREE.InstancedMesh(soft.geometry, soft.material, 11);
+  shadows.frustumCulled = false;
+  soft.geometry.addEventListener('dispose', () => shadows.dispose());
+  scene.add(shadows);
+  const flat = new THREE.Matrix4();
+  const cast = (i, x, y, z, size) => shadows.setMatrixAt(i, flat.makeScale(size, 1, size).setPosition(x, y, z));
   const ball = new THREE.Group();
   const shell = new THREE.Mesh(new THREE.IcosahedronGeometry(BR, 2), mat(THREE, COLORS[0]));
   ball.add(shell);
@@ -268,10 +321,15 @@ const scene3d = (get) => createView((THREE, scene, camera) => {
       // Tip over towards (fx, -fd).
       const tilt = q.down ? q.tip : Math.sin(performance.now() / 45 + i) * q.wobble * 0.4;
       g.quaternion.setFromAxisAngle(axis.set(-q.fd, 0, -q.fx).normalize(), tilt);
+      // A fallen pin casts along its body.
+      const reach = q.down ? (Math.sin(q.tip) * PH) / 2 : 0;
+      cast(i, q.x + q.fx * reach, 0.004, -(q.d + q.fd * reach), q.gone ? 0 : 0.085 + reach * 0.4);
     });
     ball.position.set(b.x, b.gutter ? 0.02 : BR, -b.d);
     ball.rotation.set(-b.d / BR, 0, shot ? b.d * b.spin * 2 : 0);
     ball.visible = !shot || !shot.ball.gone;
+    cast(10, b.x, 0.005, -b.d, ball.visible && !b.gutter ? BR * 1.35 : 0);
+    shadows.instanceMatrix.needsUpdate = true;
     shell.material.color.set(COLORS[p]);
     const z = clamp(b.d - 2.2, 0, HEAD - 2.6);
     const near = z / (HEAD - 2.6);
