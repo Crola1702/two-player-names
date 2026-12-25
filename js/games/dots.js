@@ -1,4 +1,4 @@
-import { avatar, box, COLORS, disc, NAMES, text, W, winnerOf } from '../engine.js';
+import { avatar, box, cached, COLORS, disc, NAMES, shadow, stamp, text, W, winnerOf } from '../engine.js';
 
 export const COLS = 5;
 export const ROWS = 6;
@@ -51,6 +51,25 @@ export function nearest(x, y) {
 
 let opener = Math.random() < 0.5 ? 0 : 1;
 
+const GROW = 0.12; // seconds a new line takes to reach the other dot
+/** A sheet of graph paper pinned to a wooden board. Opaque: it is blitted without blending. */
+const paper = (w, h) => (k) => {
+  k.fillStyle = '#8a5a34';
+  k.fillRect(0, 0, w, h);
+  k.fillStyle = '#c28d4b';
+  k.fillRect(0, 0, w, 2);
+  k.fillStyle = '#1b1d3a';
+  k.fillRect(5, 5, w - 10, h - 10);
+  k.fillStyle = '#ffffff0d';
+  for (let x = 20; x < w - 5; x += 15.5) k.fillRect(x, 5, 1, h - 10);
+  for (let y = 20; y < h - 5; y += 15.5) k.fillRect(5, y, w - 10, 1);
+};
+const peg = (k) => {
+  shadow(k, 10, 12.5, 7, 0.6);
+  disc(k, 10, 10, 6.5, '#aab0d8');
+  disc(k, 10, 9, 5.5, '#fff');
+};
+
 export default {
   id: 'dots',
   name: 'Dots and Boxes',
@@ -74,6 +93,11 @@ export default {
     let finger = null; // {id, e}
     let last = -1;
     let clock = TURN;
+    const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    let now = 0; // for drawing only
+    let drawnAt = 0;
+    let owned = new Map(); // box -> when it was closed
+    const age = (since, span) => (still ? 1 : Math.min(1, (now - since) / span));
     const pick = ({ x, y }) => {
       const e = nearest((x - x0) / c, (y - y0) / c);
       return e >= 0 && s.lines[e] === null ? e : -1;
@@ -82,10 +106,16 @@ export default {
       const closed = claim(s, e);
       if (!closed) return;
       last = e;
+      drawnAt = now;
+      for (const b of closed) owned.set(b, now);
       finger = null;
       clock = TURN;
       api.sfx(closed.length ? 'good' : 'tap');
-      for (const b of closed) api.burst(x0 + ((b % COLS) + 0.5) * c, y0 + (Math.floor(b / COLS) + 0.5) * c, COLORS[s.turn], 14);
+      for (const b of closed) {
+        const at = [x0 + ((b % COLS) + 0.5) * c, y0 + (Math.floor(b / COLS) + 0.5) * c];
+        api.burst(...at, COLORS[s.turn], 14);
+        api.burst(...at, '#fff', 1, 'ring');
+      }
       if (done(s)) api.end(winnerOf(count(s, 0), count(s, 1)), `Boxes ${count(s, 0)} to ${count(s, 1)}`);
     }
     return {
@@ -99,6 +129,7 @@ export default {
         if (e >= 0) take(e);
       },
       update(dt) {
+        now += dt;
         clock -= dt;
         if (clock <= 0 && !done(s)) {
           const free = s.lines.map((v, i) => (v === null ? i : -1)).filter((i) => i >= 0);
@@ -107,28 +138,48 @@ export default {
         for (const p of [0, 1]) api.status(p, `${count(s, p)} boxes · ${s.turn === p ? `YOUR TURN ${Math.ceil(clock)}s` : 'wait'}`);
       },
       draw(g) {
-        box(g, x0 - 14, y0 - 14, COLS * c + 28, ROWS * c + 28, '#1b1d3a', 14);
+        const w = COLS * c + 32;
+        const h = ROWS * c + 32;
+        g.imageSmoothingEnabled = false;
+        stamp(g, 'dots-paper', W / 2, H / 2, w, h, paper(w, h), 0, true);
+        g.imageSmoothingEnabled = true;
         s.boxes.forEach((o, b) => {
           if (o === null) return;
           const x = x0 + (b % COLS) * c;
           const y = y0 + Math.floor(b / COLS) * c;
-          box(g, x + 4, y + 4, c - 8, c - 8, `${COLORS[o]}44`, 8);
-          avatar(g, x + c / 2, y + c / 2, c * 0.22, o);
+          // A freshly closed box pops into place.
+          const t = age(owned.get(b) ?? -1, 0.2);
+          const grow = t < 1 ? 0.6 + 0.4 * t + Math.sin(t * Math.PI) * 0.2 : 1;
+          const side = (c - 8) * grow;
+          box(g, x + c / 2 - side / 2, y + c / 2 - side / 2, side, side, `${COLORS[o]}55`, 8);
+          avatar(g, x + c / 2, y + c / 2, c * 0.22 * grow, o);
         });
-        const line = (e, color, w) => {
-          const [ax, ay, bx, by] = ends(e);
+        const line = (e, color, w, grow = 1, dy = 0) => {
+          const [ax, ay, ex, ey] = ends(e);
+          const bx = ax + (ex - ax) * grow;
+          const by = ay + (ey - ay) * grow;
           g.strokeStyle = color;
           g.lineWidth = w;
           g.lineCap = 'round';
           g.beginPath();
-          g.moveTo(x0 + ax * c, y0 + ay * c);
-          g.lineTo(x0 + bx * c, y0 + by * c);
+          g.moveTo(x0 + ax * c, y0 + ay * c + dy);
+          g.lineTo(x0 + bx * c, y0 + by * c + dy);
           g.stroke();
         };
-        s.lines.forEach((o, e) => line(e, o === null ? '#ffffff1c' : COLORS[o], o === null ? 3 : 7));
-        if (last >= 0) line(last, '#fff', 2);
+        const grow = age(drawnAt, GROW);
+        s.lines.forEach((o, e) => {
+          if (o === null) return line(e, '#ffffff1c', 3);
+          const t = e === last ? grow : 1;
+          line(e, '#0008', 7, t, 3);
+          line(e, COLORS[o], 7, t);
+        });
+        if (last >= 0) line(last, '#fff', 2, grow);
         if (finger?.e >= 0) line(finger.e, '#ffe36b', 10);
-        for (let x = 0; x <= COLS; x++) for (let y = 0; y <= ROWS; y++) disc(g, x0 + x * c, y0 + y * c, 6, '#fff');
+        // One sprite for all 42 pegs: a lookup per peg would allocate its key every frame.
+        const sprite = cached(g, 'dots-peg', 20, 20, peg);
+        g.imageSmoothingEnabled = false;
+        for (let x = 0; x <= COLS; x++) for (let y = 0; y <= ROWS; y++) g.drawImage(sprite, x0 + x * c - 10, y0 + y * c - 10, 20, 20);
+        g.imageSmoothingEnabled = true;
         for (const p of [0, 1]) {
           g.save();
           if (p) {
