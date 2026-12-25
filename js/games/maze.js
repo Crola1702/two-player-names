@@ -1,4 +1,4 @@
-import { avatar, box, COLORS, text, winnerOf } from '../engine.js';
+import { avatar, backdrop, box, COLORS, disc, glow, layer, text, W, winnerOf } from '../engine.js';
 
 const SIDES = [[0, -1, 1, 4], [1, 0, 2, 8], [0, 1, 4, 1], [-1, 0, 8, 2]]; // dx, dy, bit, opposite bit
 
@@ -53,6 +53,36 @@ export function fairMaze(cols, rows, rng = Math.random) {
   }
 }
 
+/** Paved floor with the walls as hedges on the same centre lines. */
+function paintMaze(c, H, { open }, cols, rows, size, top) {
+  backdrop(c, W, H, '#171a36', '#141730', () => {
+    for (let i = 0; i < cols * rows; i++) {
+      const x = (i % cols) * size;
+      const y = top + Math.floor(i / cols) * size;
+      c.fillStyle = (i % cols + Math.floor(i / cols)) % 2 ? '#232850' : '#262b55';
+      c.beginPath();
+      c.roundRect(x + 1.5, y + 1.5, size - 3, size - 3, 5);
+      c.fill();
+    }
+  });
+  const walls = new Path2D();
+  const wall = (x, y, x2, y2) => { walls.moveTo(x, y); walls.lineTo(x2, y2); };
+  open.forEach((bits, i) => {
+    const x = (i % cols) * size;
+    const y = top + Math.floor(i / cols) * size;
+    if (!(bits & 1)) wall(x, y, x + size, y);
+    if (!(bits & 8)) wall(x, y, x, y + size);
+    if (!(bits & 2) && i % cols === cols - 1) wall(x + size, y, x + size, y + size);
+    if (!(bits & 4) && i >= cols * (rows - 1)) wall(x, y + size, x + size, y + size);
+  });
+  c.lineCap = 'round';
+  for (const [width, color] of [[8, '#0007'], [4, '#3f9e62'], [1.5, '#9fe88f']]) {
+    c.lineWidth = width;
+    c.strokeStyle = color;
+    c.stroke(walls);
+  }
+}
+
 export default {
   id: 'maze',
   name: 'Maze Runner',
@@ -66,8 +96,10 @@ export default {
     'First to 2 rounds, at most 3. Equal rounds is a draw.',
   ],
   controls: ['stick'],
+  opaque: true,
   create(api) {
-    const { W, H } = api;
+    const { H } = api;
+    const still = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const cols = 9;
     const size = W / cols;
     let rows = Math.floor(H / size);
@@ -82,7 +114,8 @@ export default {
     let message = '';
     const reset = () => {
       maze = fairMaze(cols, rows);
-      players = maze.starts.map((c) => ({ cell: c, from: c, t: 1 }));
+      maze.key = `maze|${maze.open.join('.')}`;
+      players = maze.starts.map((c) => ({ cell: c, from: c, t: 1, trail: [], look: { dx: 0, dy: 0 } }));
       time = 45;
       message = '';
     };
@@ -109,6 +142,10 @@ export default {
           for (const [i, strength] of h[1] > v[1] ? [h, v] : [v, h]) {
             const [dx, dy, bit] = SIDES[i];
             if (strength < 0.35 || !(maze.open[pl.cell] & bit)) continue;
+            pl.trail.push(pl.cell);
+            if (pl.trail.length > 8) pl.trail.shift();
+            pl.look.dx = dx;
+            pl.look.dy = dy;
             pl.from = pl.cell;
             pl.cell += dx + dy * cols;
             pl.t = 0;
@@ -132,26 +169,27 @@ export default {
         for (const p of [0, 1]) api.status(p, `Round ${Math.min(3, round + 1)} · ${score[p]} won · ${Math.max(0, Math.ceil(time))}s`);
       },
       draw(g) {
-        box(g, 0, top, W, rows * size, '#1e2248', 0);
-        g.strokeStyle = '#8f97e8';
-        g.lineWidth = 3;
-        g.lineCap = 'round';
-        g.beginPath();
-        maze.open.forEach((bits, c) => {
-          const x = (c % cols) * size;
-          const y = top + Math.floor(c / cols) * size;
-          if (!(bits & 1)) { g.moveTo(x, y); g.lineTo(x + size, y); }
-          if (!(bits & 8)) { g.moveTo(x, y); g.lineTo(x, y + size); }
-          if (!(bits & 2) && c % cols === cols - 1) { g.moveTo(x + size, y); g.lineTo(x + size, y + size); }
-          if (!(bits & 4) && c >= cols * (rows - 1)) { g.moveTo(x, y + size); g.lineTo(x + size, y + size); }
-        });
-        g.stroke();
+        layer(g, maze.key, H, (c) => paintMaze(c, H, maze, cols, rows, size, top), true);
         const [ex, ey] = pos(maze.exit);
-        text(g, '⭐', ex, ey, 24);
+        const pulse = still ? 0 : Math.sin(time * 4);
+        glow(g, ex, ey, 30 + pulse * 4, '#ffd23f88');
+        text(g, '⭐', ex, ey, 24 + pulse * 2);
+        // Footprints keep the player's shape.
+        players.forEach((pl, p) => {
+          g.fillStyle = COLORS[p];
+          pl.trail.forEach((cell, i) => {
+            const x = (cell % cols + 0.5) * size + (p ? 3 : -3);
+            const y = top + (Math.floor(cell / cols) + 0.5) * size;
+            g.globalAlpha = (0.5 * (i + 9 - pl.trail.length)) / 8;
+            if (p) g.fillRect(x - 3, y - 3, 6, 6);
+            else disc(g, x, y, 3.5, COLORS[p]);
+          });
+          g.globalAlpha = 1;
+        });
         players.forEach((pl, p) => {
           const [ax, ay] = pos(pl.from);
           const [bx, by] = pos(pl.cell);
-          avatar(g, ax + (bx - ax) * pl.t + (p ? 3 : -3), ay + (by - ay) * pl.t, 12, p);
+          avatar(g, ax + (bx - ax) * pl.t + (p ? 3 : -3), ay + (by - ay) * pl.t, 12, p, pl.look);
         });
         if (message) {
           box(g, W / 2 - 60, H / 2 - 50, 120, 100, '#000c', 12);
