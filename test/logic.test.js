@@ -14,10 +14,12 @@ import { coverage, paint, WALL } from '../js/games/paint.js';
 import { DEPTH, fourInRow, LANES } from '../js/games/connect.js';
 import { BR, CAP, HOLES, roll, speedFor } from '../js/games/golf.js';
 
-test('the 21 games keep their names and order', () => {
+test('the games keep their names and order', () => {
   assert.deepEqual(GAMES.map((g) => g.name), ['Survival Tile', 'Bomb Man', 'Matching País', 'Tic Tac Toe', 'Assault Survivor',
     'Musician vs Pianist', 'Italian Mafia Battle', 'Maze Runner', 'Crossy Road', 'Rhythm Hammer', 'Whirlwind Battle',
-    'Mommy Attack', 'Meteor Fall', 'Duel', 'Ship Battle', 'Carrom', 'Air Hockey', 'Light Snakes', 'Paint War', 'Connect Four', 'Mini Golf']);
+    'Mommy Attack', 'Meteor Fall', 'Duel', 'Ship Battle', 'Carrom', 'Air Hockey', 'Light Snakes', 'Paint War', 'Connect Four', 'Mini Golf',
+    'Guard and Thief', 'Knife Fight', 'Fatal Siege', 'Spike Attacks',
+    'Barrier', 'Checkers', 'Dots and Boxes', 'Hot Potato', 'Knife Thrower', 'Golf', 'Throw', 'Cannon Duel', 'Happy Birds']);
 });
 
 test('maze is perfect, solvable and fair', () => {

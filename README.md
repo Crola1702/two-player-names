@@ -1,6 +1,6 @@
 # Two Player Games
 
-21 mini-games for two people sharing one phone. Plain HTML, CSS and ES modules, no build step, works offline once installed.
+34 mini-games for two people sharing one phone. Plain HTML, CSS and ES modules, no build step, works offline once installed.
 
 Blue plays from the bottom, red from the top. Keyboard fallback: blue uses arrows + Enter, red uses WASD + Space.
 

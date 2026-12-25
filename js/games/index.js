@@ -19,6 +19,20 @@ import snakes from './snakes.js';
 import paint from './paint.js';
 import connect from './connect.js';
 import golf from './golf.js';
+import thief from './thief.js';
+import knifefight from './knifefight.js';
+import siege from './siege.js';
+import spikes from './spikes.js';
+import barrier from './barrier.js';
+import checkers from './checkers.js';
+import dots from './dots.js';
+import potato from './potato.js';
+import knives from './knives.js';
+import longgolf from './longgolf.js';
+import throwGame from './throw.js';
+import cannon from './cannon.js';
+import birds from './birds.js';
 
 export const GAMES = [survival, bomb, matching, tictactoe, assault, music, mafia, maze, crossy, hammer, whirlwind, mommy, meteor, duel, ship, carrom,
-  hockey, snakes, paint, connect, golf];
+  hockey, snakes, paint, connect, golf,
+  thief, knifefight, siege, spikes, barrier, checkers, dots, potato, knives, longgolf, throwGame, cannon, birds];
