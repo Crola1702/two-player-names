@@ -9,6 +9,7 @@ const FILES = [
   './js/games/crossy.js', './js/games/hammer.js', './js/games/whirlwind.js', './js/games/mommy.js',
   './js/games/meteor.js', './js/games/duel.js', './js/games/ship.js', './js/games/carrom.js',
   './js/vendor/three.min.js', './js/vendor/three.LICENSE.txt',
+  './js/vendor/qrcode.js', './js/vendor/qrcode.LICENSE.txt', './js/vendor/jsQR.js', './js/vendor/jsQR.LICENSE.txt',
   './js/games/hockey.js', './js/games/snakes.js', './js/games/paint.js', './js/games/connect.js', './js/games/golf.js',
   './js/games/thief.js', './js/games/knifefight.js', './js/games/siege.js', './js/games/spikes.js',
   './js/games/barrier.js', './js/games/checkers.js', './js/games/dots.js', './js/games/potato.js', './js/games/knives.js', './js/games/longgolf.js', './js/games/throw.js', './js/games/cannon.js', './js/games/birds.js', './js/games/ballistics.js',
