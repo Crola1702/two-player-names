@@ -1,6 +1,6 @@
 // The github.io origin is shared with other projects: only touch caches with our prefix.
 const PREFIX = 'two-player-names-';
-const CACHE = `${PREFIX}v7`;
+const CACHE = `${PREFIX}v9`;
 const FILES = [
   './', './index.html', './style.css', './manifest.webmanifest',
   './js/main.js', './js/engine.js', './js/games/index.js',

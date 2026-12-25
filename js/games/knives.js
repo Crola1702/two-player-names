@@ -29,6 +29,22 @@ export function spin(stage, t) {
   return 3.6 * Math.sin(t * 1.1) + (Math.sin(t * 1.1) < 0 ? -0.8 : 0.8);
 }
 
+/** End grain of the log around 0, 0. Drawn directly: rotating a cached picture this big is slower. */
+function paintLog(c, R) {
+  disc(c, 0, 0, R, '#4e301a');
+  disc(c, 0, 0, R - 3, '#6b4423');
+  disc(c, 0, 0, R - 7, '#b9834a');
+  c.strokeStyle = '#8a5c30';
+  for (const [i, r] of [0.82, 0.66, 0.54, 0.42, 0.3, 0.18].entries()) {
+    c.lineWidth = i % 2 ? 3 : 1;
+    c.beginPath();
+    c.arc(i % 3, (i % 2) * 2, R * r, 0, 7);
+    c.stroke();
+  }
+  box(c, R * 0.2, -2, R * 0.6, 4, '#7a4f28', 2);
+  box(c, -R * 0.55, R * 0.4, R * 0.3, 3, '#7a4f28', 2);
+}
+
 export default {
   id: 'knives',
   name: 'Knife Thrower',
@@ -73,7 +89,7 @@ export default {
       if (r.hit) {
         knives.push({ a, p });
         api.sfx(r.apple ? 'good' : 'hit');
-        api.burst(W / 2, y, r.apple ? '#7ee05a' : '#d9b27c', r.apple ? 16 : 6);
+        api.burst(W / 2, y, r.apple ? '#7ee05a' : '#d9b27c', r.apple ? 16 : 6, r.apple ? 'dot' : 'chip');
       } else {
         s.stun = STUN;
         bounced.push({ p, x: W / 2, y: y + (p ? -20 : 20), vx: rand(-140, 140), vy: p ? -180 : 180, a: 0 });
@@ -145,16 +161,7 @@ export default {
           knife(g, k.p);
           g.restore();
         }
-        disc(g, 0, 0, R, '#6b4423');
-        disc(g, 0, 0, R - 7, '#b9834a');
-        g.strokeStyle = '#8a5c30';
-        g.lineWidth = 3;
-        for (const r of [0.66, 0.42, 0.18]) {
-          g.beginPath();
-          g.arc(0, 0, R * r, 0, 7);
-          g.stroke();
-        }
-        box(g, R * 0.2, -2, R * 0.6, 4, '#8a5c30', 2);
+        paintLog(g, R);
         for (const a of apples) text(g, '🍏', Math.cos(a) * (R - 6), Math.sin(a) * (R - 6), 24, '#fff', a + Math.PI / 2);
         g.restore();
         for (const b of bounced) {

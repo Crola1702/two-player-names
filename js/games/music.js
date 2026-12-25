@@ -1,4 +1,4 @@
-import { audio, box, COLORS, disc, isMuted, text, tone, winnerOf } from '../engine.js';
+import { audio, backdrop, box, COLORS, disc, glow, isMuted, layer, text, tone, winnerOf } from '../engine.js';
 
 // Beethoven, "Ode to Joy" (public domain). [midi note, beats]
 const A = [[64, 1], [64, 1], [65, 1], [67, 1], [67, 1], [65, 1], [64, 1], [62, 1], [60, 1], [60, 1], [62, 1], [64, 1]];
@@ -34,8 +34,33 @@ function voice(p, midi) {
   }
 }
 
+/** Both halves of the stage: three lanes each, lit from the middle, and their hit pads. */
+function stage(c, w, h) {
+  const half = h / 2;
+  const lane = w / 3;
+  backdrop(c, w, h, '#12132a', '#12132a', () => {
+    for (const p of [0, 1]) {
+      c.save();
+      c.translate(w / 2, half);
+      if (p) c.rotate(Math.PI);
+      c.translate(-w / 2, 0);
+      for (let i = 0; i < 3; i++) {
+        box(c, i * lane + 2, 2, lane - 4, half - 4, i % 2 ? '#1d2046' : '#22254f', 8);
+        box(c, i * lane + lane / 2 - 1, 8, 2, half - 16, '#ffffff0c', 0);
+        box(c, i * lane + 10, half - 54, lane - 20, 28, `${COLORS[p]}55`, 14);
+        c.strokeStyle = `${COLORS[p]}aa`;
+        c.lineWidth = 1.5;
+        c.stroke();
+      }
+      glow(c, w / 2, 0, w * 0.55, '#ffd58a18');
+      c.restore();
+    }
+  });
+}
+
 export default {
   id: 'music',
+  opaque: true,
   name: 'Musician vs Pianist',
   icon: '🎸',
   rule: 'Same song for both. Tap each note as it hits your line. Most points wins.',
@@ -114,6 +139,7 @@ export default {
         if (time > end) api.end(winnerOf(sides[0].score, sides[1].score), `${sides[0].score} to ${sides[1].score} points`);
       },
       draw(g) {
+        layer(g, 'music|stage', H, (c) => stage(c, W, H), true);
         sides.forEach((s, p) => {
           g.save();
           // Both halves are drawn identically; player 2's is rotated around the centre.
@@ -121,8 +147,10 @@ export default {
           if (p) g.rotate(Math.PI);
           g.translate(-W / 2, 0);
           for (let i = 0; i < 3; i++) {
-            box(g, i * lane + 2, 2, lane - 4, half - 4, s.lit[i] > 0 ? '#3d4485' : i % 2 ? '#1d2046' : '#22254f', 8);
-            box(g, i * lane + 10, line - 14, lane - 20, 28, `${COLORS[p]}55`, 14);
+            if (s.lit[i] > 0) {
+              box(g, i * lane + 2, 2, lane - 4, half - 4, '#7f8cff44', 8);
+              box(g, i * lane + 10, line - 14, lane - 20, 28, `${COLORS[p]}aa`, 14);
+            }
             text(g, p ? '♪' : '♫', (i + 0.5) * lane, line, 18, '#ffffffaa');
           }
           for (const n of s.notes) {
@@ -132,7 +160,8 @@ export default {
             disc(g, (n.lane + 0.5) * lane, y, 5, '#fff');
           }
           if (s.flash > 0) text(g, s.label, W / 2, half * 0.3, 26, s.label === 'MISS' ? '#888' : '#ffe36b');
-          text(g, String(s.score), W / 2, 20, 18, '#ffffff99');
+          // Past the hit line, where no note travels.
+          text(g, String(s.score), W / 2, half - 13, 18, '#ffffffbb');
           g.restore();
         });
         box(g, 0, half - 2, W * Math.min(1, time / end), 4, '#ffe36b', 0);
