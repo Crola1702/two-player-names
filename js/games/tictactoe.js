@@ -10,6 +10,12 @@ export default {
   icon: '❌',
   rule: 'Three in a row wins the round. First to 3, at most 5 rounds.',
   control: 'Blue draws O, red draws X. Tap a square on your turn.',
+  help: [
+    'Blue is O, red is X. Tap a square on your turn.',
+    'Three in a row wins the round. A full board is a drawn round.',
+    'The starter alternates. After 10 seconds idle a random square is played.',
+    'First to 3 rounds, at most 5. Then most rounds wins, or it is a draw.',
+  ],
   create(api) {
     const { W, H } = api;
     const S = 312;

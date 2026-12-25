@@ -40,6 +40,13 @@ export default {
   icon: '🎸',
   rule: 'Same song for both. Tap each note as it hits your line. Most points wins.',
   control: 'Blue plays guitar, red plays piano. Tap your own three lanes.',
+  help: [
+    'Same song and same notes for both. Blue plays guitar, red plays piano.',
+    'Tap your lane when a note reaches your line. You have three lanes on your half.',
+    'Perfect is 100 points, good is 50, plus a combo bonus.',
+    'A missed note or an empty tap resets your combo.',
+    'Most points when the song ends wins. Equal points is a draw.',
+  ],
   create(api) {
     const { W, H } = api;
     const half = H / 2;

@@ -129,6 +129,14 @@ export default {
   icon: '🎯',
   rule: 'Pocket all 9 of your coins first. The queen needs a cover coin.',
   control: 'Slide anywhere to move the striker. Pull back FROM it and release.',
+  help: [
+    'Pocket your 9 coins first (blue has dots, red has squares). Pocket one and you shoot again. Pocketing a rival coin counts for them.',
+    'Slide to place the striker on your line. To shoot, drag back from the striker and release.',
+    'Foul: pocket the striker and that shot’s coins plus one more come back.',
+    'Queen: cover her by pocketing your own coin in the same or the next shot, or she returns.',
+    'No last coin can leave while the queen is uncovered: it comes back.',
+    'After 20 seconds the game shoots for you. After 60 turns, fewest coins left wins, or it is a draw.',
+  ],
   create(api) {
     const { W, H } = api;
     const top = (H - S) / 2;

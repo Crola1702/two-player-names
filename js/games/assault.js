@@ -6,6 +6,13 @@ export default {
   icon: '👾',
   rule: 'Survive the swarm. Outlive your rival, or have more kills after 60s.',
   control: 'Just move. Your blaster aims and fires by itself.',
+  help: [
+    'Move with your joystick. Your blaster aims at the nearest enemy and fires by itself.',
+    'You have 5 hearts. Touching an enemy costs one, then you are safe for a second.',
+    'Enemies come in mirrored pairs and get faster. Your shots do not hurt your rival.',
+    'If your rival loses all hearts first, you win.',
+    'If both are alive after 60 seconds, or both fall at once, most kills wins. Equal is a draw.',
+  ],
   controls: ['stick'],
   create(api) {
     const { W, H } = api;

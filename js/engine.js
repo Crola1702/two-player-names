@@ -14,6 +14,23 @@ export function disc(g, x, y, r, color) {
   g.arc(x, y, Math.max(0, r), 0, 7);
   g.fill();
 }
+/** Pushes a circle out of an [x, y, w, h] rectangle. Returns the surface normal, or null if clear. */
+export function bump(o, r, [x, y, w, h]) {
+  const dx = o.x - clamp(o.x, x, x + w);
+  const dy = o.y - clamp(o.y, y, y + h);
+  const d = Math.hypot(dx, dy);
+  if (d >= r) return null;
+  if (d) {
+    o.x += (dx / d) * (r - d);
+    o.y += (dy / d) * (r - d);
+    return [dx / d, dy / d];
+  }
+  // Centre inside: leave through the nearest side.
+  const [gap, nx, ny] = [[o.x - x, -1, 0], [x + w - o.x, 1, 0], [o.y - y, 0, -1], [y + h - o.y, 0, 1]].sort((a, b) => a[0] - b[0])[0];
+  o.x += nx * (gap + r);
+  o.y += ny * (gap + r);
+  return [nx, ny];
+}
 export function box(g, x, y, w, h, color, radius = 6) {
   g.fillStyle = color;
   g.beginPath();
@@ -234,7 +251,8 @@ export function runGame(def, root, { onEnd, onPause }) {
   };
   canvas.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    if (paused || count > 0 || ended) return;
+    // Games with `early` let a finger settle on the screen during the countdown.
+    if (paused || (count > 0 && !def.early) || ended) return;
     canvas.setPointerCapture?.(e.pointerId);
     canvasPointers.add(e.pointerId);
     game.down?.(point(e));
@@ -273,7 +291,14 @@ export function runGame(def, root, { onEnd, onPause }) {
     ctx?.suspend().catch(() => {});
     onPause();
   };
-  root.querySelector('.pause').addEventListener('click', pause);
+  // pointerdown also fires for a second finger, which `click` does not. Click covers the keyboard.
+  const pauseButton = root.querySelector('.pause');
+  pauseButton.addEventListener('pointerdown', (e) => {
+    // Browsers snap a nearby touch onto a button: a tap at the edge of the playfield must not pause.
+    const r = pauseButton.getBoundingClientRect();
+    if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) pause();
+  });
+  pauseButton.addEventListener('click', (e) => e.detail === 0 && pause());
   document.addEventListener('visibilitychange', () => document.hidden && pause(), opt);
 
   const resize = () => {

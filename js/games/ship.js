@@ -6,6 +6,13 @@ export default {
   icon: '⛵',
   rule: 'Sink the other ship. Cannons fire from both sides. 75s limit.',
   control: 'Point the joystick where you want to sail. 💣 fires broadsides.',
+  help: [
+    'Point the joystick where you want to sail. The ship turns gradually.',
+    'Press or hold 💣 to fire from both sides, with a short reload.',
+    'Islands stop ships and cannonballs.',
+    'Each hit takes about 8% of the hull. Sink your rival to win.',
+    'After 75 seconds the stronger hull wins. Equal is a draw.',
+  ],
   controls: ['stick', { id: 'fire', label: '💣', aria: 'fire cannons' }],
   create(api) {
     const { W, H } = api;

@@ -29,6 +29,12 @@ export default {
   icon: '🌎',
   rule: 'Match each flag with its country. A match plays again. Most pairs wins.',
   control: 'Take turns tapping two cards. The cards face whoever is playing.',
+  help: [
+    'Take turns flipping two cards. Pair each flag with its country name.',
+    'A match is your pair and you play again. A miss passes the turn.',
+    'Cards face whoever is playing. After 15 seconds idle a random card flips.',
+    'When all 10 pairs are found, most pairs wins. 5 each is a draw.',
+  ],
   create(api) {
     const { W, H } = api;
     const cols = 4;

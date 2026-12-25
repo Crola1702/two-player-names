@@ -6,6 +6,13 @@ export default {
   icon: '☄️',
   rule: 'Run out of the shadows before the rocks land. Three lives. Last alive wins.',
   control: 'Move with your joystick. It only gets worse.',
+  help: [
+    'Move with your joystick out of the red circles before the rocks land.',
+    'You have 3 hearts. A hit costs one, then you are safe for a moment.',
+    'Some rocks aim right at you, and they keep getting bigger and faster.',
+    'Last alive wins. Falling together is a draw.',
+    'After 90 seconds more hearts wins.',
+  ],
   controls: ['stick'],
   create(api) {
     const { W, H } = api;

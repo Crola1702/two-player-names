@@ -8,6 +8,12 @@ export default {
   icon: '🔨',
   rule: `Hit on the beat to drive the post into your rival's side. ${BEATS} beats.`,
   control: 'Tap HIT when the ring meets the circle. It speeds up.',
+  help: [
+    'Tap HIT, or your half of the screen, when the ring meets the circle. The beat speeds up.',
+    'Perfect is 3 points, good is 1, off the beat is -1. Only your first tap per beat counts.',
+    'Your points push the post towards your rival. A lead of 24 wins at once.',
+    'After 30 beats, whoever the post has been pushed away from wins. A centred post is a draw.',
+  ],
   controls: [{ id: 'hit', label: '🔨 HIT', aria: 'hammer' }],
   create(api) {
     const { W, H } = api;

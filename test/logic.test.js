@@ -8,11 +8,16 @@ import { judge, makeDisc, POCKETS, step, S } from '../js/games/carrom.js';
 import { quickest } from '../js/games/duel.js';
 import { chart } from '../js/games/music.js';
 import { GAMES } from '../js/games/index.js';
+import { hockeyStep, RM, RP, VMAX } from '../js/games/hockey.js';
+import { crawl, queueTurn } from '../js/games/snakes.js';
+import { coverage, paint, WALL } from '../js/games/paint.js';
+import { DEPTH, fourInRow, LANES } from '../js/games/connect.js';
+import { BR, CAP, HOLES, roll, speedFor } from '../js/games/golf.js';
 
-test('the 16 games keep their names and order', () => {
+test('the 21 games keep their names and order', () => {
   assert.deepEqual(GAMES.map((g) => g.name), ['Survival Tile', 'Bomb Man', 'Matching País', 'Tic Tac Toe', 'Assault Survivor',
     'Musician vs Pianist', 'Italian Mafia Battle', 'Maze Runner', 'Crossy Road', 'Rhythm Hammer', 'Whirlwind Battle',
-    'Mommy Attack', 'Meteor Fall', 'Duel', 'Ship Battle', 'Carrom']);
+    'Mommy Attack', 'Meteor Fall', 'Duel', 'Ship Battle', 'Carrom', 'Air Hockey', 'Light Snakes', 'Paint War', 'Connect Four', 'Mini Golf']);
 });
 
 test('maze is perfect, solvable and fair', () => {
@@ -124,4 +129,126 @@ test('no absolute URLs and no em dashes', () => {
   for (const f of ['index.html', 'manifest.webmanifest', 'style.css', 'sw.js', 'js/main.js']) {
     assert.doesNotMatch(readFileSync(new URL(f, root), 'utf8'), /(src|href|url)\s*[=(:]\s*["']\/|\u2014/, f);
   }
+});
+
+test('every game has short instructions', () => {
+  for (const g of GAMES) {
+    assert.ok(g.help.length >= 3 && g.help.length <= 6, g.name);
+    assert.ok(g.help.every((l) => l.length > 10 && l.length < 180 && !l.includes('\u2014')), g.name);
+  }
+});
+
+test('light snakes buffer turns, never reverse, and crash together', () => {
+  const s = { dir: 0, queue: [] };
+  assert.equal(queueTurn(s, 2), false, 'no reverse');
+  assert.ok(queueTurn(s, 1));
+  assert.equal(queueTurn(s, 3), false, 'no reverse of the buffered turn');
+  assert.ok(queueTurn(s, 2));
+  assert.equal(queueTurn(s, 3), false, 'buffer holds two');
+  const board = new Uint8Array(100);
+  const snake = (x, y, dir) => ({ x, y, dir, queue: [] });
+  assert.deepEqual(crawl(board, 10, 10, [snake(2, 5, 1), snake(4, 5, 3)]), [true, true], 'same cell');
+  board[5 * 10 + 3] = 1;
+  board[5 * 10 + 4] = 2;
+  assert.deepEqual(crawl(board, 10, 10, [snake(3, 5, 1), snake(4, 5, 3)]), [true, true], 'head-on swap');
+  assert.deepEqual(crawl(new Uint8Array(100), 10, 10, [snake(0, 0, 3), snake(5, 5, 0)]), [true, false], 'wall');
+});
+
+test('paint coverage ignores walls and contested cells keep their owner', () => {
+  const cells = new Uint8Array(16);
+  cells[15] = WALL;
+  paint(cells, 4, [{ x: 7.5, y: 7.5, r: 5 }, null]);
+  assert.deepEqual(coverage(cells), [1 / 15, 0]);
+  paint(cells, 4, [{ x: 7.5, y: 7.5, r: 5 }, { x: 7.5, y: 7.5, r: 5 }]);
+  assert.deepEqual(coverage(cells), [1 / 15, 0]);
+  paint(cells, 4, [null, { x: 30, y: 30, r: 999 }]);
+  assert.deepEqual(coverage(cells), [0, 1]);
+});
+
+test('connect four wins in every direction and a full board can be drawn', () => {
+  const empty = () => Array.from({ length: LANES }, () => []);
+  const put = (cells) => {
+    const lanes = empty();
+    for (const [l, d] of cells) lanes[l][d] = 0;
+    return lanes;
+  };
+  for (const [dl, dd, l0, d0] of [[1, 0, 2, 1], [0, 1, 3, 2], [1, 1, 1, 0], [1, -1, 0, 4]]) {
+    const cells = [0, 1, 2, 3].map((i) => [l0 + dl * i, d0 + dd * i]);
+    assert.deepEqual(fourInRow(put(cells)), cells);
+    assert.equal(fourInRow(put(cells.slice(1))), null);
+  }
+  const full = Array.from({ length: LANES }, (_, l) => Array.from({ length: DEPTH }, (_, d) => (l + (d >> 1)) % 2));
+  assert.equal(fourInRow(full), null);
+});
+
+test('golf balls always come to rest and stay on the course', () => {
+  for (const hole of HOLES) {
+    for (let i = 0; i < 150; i++) {
+      const b = { x: 180, y: 430, vx: Math.cos(i) * speedFor(1), vy: Math.sin(i) * speedFor(1) };
+      let result = null;
+      let t = i * 0.13;
+      for (let f = 0; f < 600 && !result; f++, t += 1 / 30) {
+        result = roll(b, hole, t, 1 / 30);
+        assert.ok(b.x >= BR && b.x <= 360 - BR && b.y >= BR && b.y <= 480 - BR);
+      }
+      assert.ok(result, 'came to rest within 20s');
+    }
+  }
+});
+
+test('every golf hole can be finished within the stroke cap', () => {
+  HOLES.forEach((hole, index) => {
+    let spots = [{ x: 180, y: 430 }];
+    const seen = new Set();
+    let strokes = 0;
+    let sunk = false;
+    while (!sunk && strokes < CAP && spots.length) {
+      strokes++;
+      const next = [];
+      for (const spot of spots) {
+        for (let a = 0; a < 360 && !sunk; a += 4) {
+          for (let power = 0.2; power <= 1.001 && !sunk; power += 0.1) {
+            const rad = (a * Math.PI) / 180;
+            const b = { ...spot, vx: Math.cos(rad) * speedFor(power), vy: Math.sin(rad) * speedFor(power) };
+            let result = null;
+            for (let f = 0; f < 600 && !result; f++) result = roll(b, hole, f / 30, 1 / 30);
+            if (result === 'sunk') sunk = true;
+            const key = `${Math.round(b.x / 40)},${Math.round(b.y / 40)}`;
+            if (result === 'rest' && !seen.has(key)) { seen.add(key); next.push({ x: b.x, y: b.y }); }
+          }
+        }
+        if (sunk) break;
+      }
+      spots = next;
+    }
+    assert.ok(sunk, `hole ${index + 1}`);
+    console.log(`hole ${index + 1} finished in ${strokes}`);
+  });
+});
+
+test('air hockey puck stays contained under fast mallets', () => {
+  const H = 560;
+  const mallet = (x, y) => ({ x, y, tx: x, ty: y, vx: 0, vy: 0 });
+  let seed = 7;
+  const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const puck = { x: 15, y: H - 15, vx: 0, vy: 0 };
+  const mallets = [mallet(180, 500), mallet(180, 60)];
+  let goals = 0;
+  for (let i = 0; i < 20000; i++) {
+    for (const [p, m] of mallets.entries()) {
+      // Mostly slam towards the puck, sometimes anywhere, including far outside the table.
+      if (i % 7 === p) {
+        const wild = rnd() < 0.4;
+        m.tx = wild ? rnd() * 1000 - 300 : puck.x + (puck.x < 180 ? -40 : 40);
+        m.ty = wild ? rnd() * 1400 - 400 : puck.y + (p ? -40 : 40);
+      }
+    }
+    const scorer = hockeyStep(puck, mallets, H, 1 / 30);
+    if (scorer >= 0) { goals++; Object.assign(puck, { x: 180, y: H / 2, vx: 0, vy: 0 }); continue; }
+    assert.ok(puck.x >= RP && puck.x <= 360 - RP, `x ${puck.x}`);
+    assert.ok(puck.y >= 0 && puck.y <= H, `y ${puck.y}`);
+    assert.ok(Math.hypot(puck.vx, puck.vy) <= VMAX + 1);
+    for (const m of mallets) assert.ok(Math.hypot(puck.x - m.x, puck.y - m.y) >= RP + RM - 1, 'no overlap');
+  }
+  assert.ok(goals > 0);
 });

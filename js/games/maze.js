@@ -59,6 +59,12 @@ export default {
   icon: '🌀',
   rule: 'Race to the star in the middle. Best of 3.',
   control: 'Steer with your joystick. Both start equally far away.',
+  help: [
+    'Steer with your joystick. Be first to the star in the middle.',
+    'Both starts are the same number of steps from the star.',
+    'A round lasts 45 seconds. Then whoever is closer by path scores.',
+    'First to 2 rounds, at most 3. Equal rounds is a draw.',
+  ],
   controls: ['stick'],
   create(api) {
     const { W, H } = api;

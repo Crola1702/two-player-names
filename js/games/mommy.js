@@ -6,6 +6,12 @@ export default {
   icon: '🍪',
   rule: 'Steal cookies while Mom looks away. First to 100, or most after 45s.',
   control: 'HOLD to grab. Let go before she turns. "!" may be a bluff.',
+  help: [
+    'HOLD your button to grab cookies. They add up while you hold.',
+    'If you are holding while Mom looks, you lose 15 cookies and freeze for a moment.',
+    '"!" warns that she may turn. Sometimes it is a bluff.',
+    'First to 100 cookies, or the most after 45 seconds. Equal is a draw.',
+  ],
   controls: [{ id: 'grab', label: '🍪 HOLD', aria: 'hold to steal cookies' }],
   create(api) {
     const { W, H } = api;

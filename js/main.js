@@ -1,4 +1,4 @@
-// Shell: menu, how-to, pause, result, scores and PWA install.
+// Shell: menu, how-to, instructions, pause, result, scores and PWA install.
 import { runGame, unlockAudio, setMuted, isMuted, NAMES } from './engine.js';
 import { GAMES } from './games/index.js';
 
@@ -6,6 +6,7 @@ const $ = (s) => document.querySelector(s);
 const menu = $('#menu');
 const play = $('#play');
 const overlay = $('#overlay');
+const help = $('#help');
 const SCORE_KEY = 'two-player-names:score';
 let score = [0, 0];
 try {
@@ -17,6 +18,25 @@ const showScore = () => { $('#s1').textContent = score[0]; $('#s2').textContent 
 
 let runner = null;
 let current = null;
+let anywhere = null; // what a tap on the empty part of the overlay does
+
+/**
+ * A button press that works with any finger (`click` only fires for the first one) and never fires
+ * for a press that began on whatever was on screen before.
+ */
+function onTap(root, run) {
+  const downs = new Map();
+  root.addEventListener('pointerdown', (e) => downs.set(e.pointerId, e.target.closest('button') || root));
+  root.addEventListener('pointercancel', (e) => downs.delete(e.pointerId));
+  root.addEventListener('pointerup', (e) => {
+    const start = downs.get(e.pointerId);
+    downs.delete(e.pointerId);
+    const end = document.elementFromPoint(e.clientX, e.clientY);
+    if (start && root.contains(end) && (end.closest('button') || root) === start) run(start);
+  });
+  // Keyboard and assistive technology send a click without a pointer.
+  root.addEventListener('click', (e) => e.detail === 0 && run(e.target.closest('button') || root));
+}
 
 $('#grid').innerHTML = GAMES.map((g) => `<button data-id="${g.id}"><i aria-hidden="true">${g.icon}</i><span>${g.name}</span></button>`).join('');
 showScore();
@@ -24,7 +44,7 @@ showScore();
 function hideOverlay() {
   overlay.hidden = true;
   overlay.innerHTML = '';
-  overlay.onclick = null;
+  anywhere = null;
 }
 /** Same content twice, the top copy rotated for player 2. */
 function showOverlay(body, middle = '') {
@@ -37,12 +57,15 @@ function stop() {
   runner = null;
 }
 
+const HELP_BUTTON = '<button data-act="help">How to play</button>';
+
 function howTo(def) {
   stop();
   play.hidden = false;
   menu.hidden = true;
-  showOverlay(`<h2>${def.icon} ${def.name}</h2><p>${def.rule}</p><p class="hint">${def.control}</p>`, '<button class="big">TAP TO START</button>');
-  overlay.onclick = () => { unlockAudio(); start(def); };
+  showOverlay(`<h2>${def.icon} ${def.name}</h2><p>${def.rule}</p><p class="hint">${def.control}</p>`,
+    `<button class="big" data-act="start">TAP TO START</button>${HELP_BUTTON}`);
+  anywhere = () => { unlockAudio(); start(def); };
 }
 
 function start(def) {
@@ -50,7 +73,7 @@ function start(def) {
   hideOverlay();
   runner = runGame(def, play, {
     onPause() {
-      showOverlay('<h2>Paused</h2>', '<button class="big" data-act="resume">Resume</button><button data-act="rematch">Restart</button><button data-act="menu">Quit to menu</button>');
+      showOverlay('<h2>Paused</h2>', '<button class="big" data-act="resume">Resume</button><button data-act="rematch">Restart</button><button data-act="menu">Quit to menu</button>' + HELP_BUTTON);
     },
     onEnd({ winner, detail }) {
       if (winner >= 0) score[winner]++;
@@ -66,12 +89,46 @@ function start(def) {
   });
 }
 
-overlay.addEventListener('click', (e) => {
-  const act = e.target.closest('[data-act]')?.dataset.act;
+onTap(overlay, (el) => {
+  const act = el.dataset.act;
+  if (act === 'start' || (!act && anywhere)) anywhere?.();
+  if (act === 'help') openHelp(current);
   if (act === 'resume') { hideOverlay(); runner?.resume(); }
   if (act === 'rematch') { unlockAudio(); start(current); }
   if (act === 'menu') history.back();
 });
+
+// ---------- instructions ----------
+const bullets = (def) => `<ul>${def.help.map((line) => `<li>${line}</li>`).join('')}</ul>`;
+let closing = false;
+
+/** All games from the menu, or one game with a flip button for the player across the phone. */
+function openHelp(def) {
+  if (!help.hidden) return;
+  $('#help-title').textContent = def ? `${def.icon} ${def.name}` : 'How to play';
+  $('#help-body').innerHTML = def ? bullets(def)
+    : GAMES.map((g) => `<details><summary><span aria-hidden="true">${g.icon}</span> ${g.name}</summary>${bullets(g)}</details>`).join('');
+  $('#help-flip').hidden = !def;
+  help.classList.remove('flip');
+  help.hidden = false;
+  menu.inert = play.inert = overlay.inert = true;
+  $('#help-body').scrollTop = 0;
+  // Its own history entry, so Android Back closes this screen only.
+  history.pushState({ help: true }, '');
+  $('#help-close').focus({ preventScroll: true });
+}
+function closeHelp() {
+  help.hidden = true;
+  closing = false;
+  menu.inert = play.inert = overlay.inert = false;
+}
+$('#help-open').addEventListener('click', () => openHelp());
+onTap($('#help-close'), () => {
+  if (closing) return; // a double tap must not go back twice
+  closing = true;
+  history.back();
+});
+onTap($('#help-flip'), () => help.classList.toggle('flip'));
 
 function toMenu() {
   stop();
@@ -90,8 +147,8 @@ $('#grid').addEventListener('click', (e) => {
   history.pushState({ game: id }, '');
   howTo(current);
 });
-addEventListener('popstate', toMenu);
-if (history.state?.game) history.replaceState(null, '');
+addEventListener('popstate', () => (help.hidden ? toMenu() : closeHelp()));
+if (history.state) history.replaceState(null, '');
 
 $('#mute').addEventListener('click', () => {
   setMuted(!isMuted());

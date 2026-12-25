@@ -11,6 +11,13 @@ export default {
   icon: '🤠',
   rule: 'Wait for FIRE! and tap first. Tap early and you lose the round. First to 3.',
   control: 'Tap your half of the screen or your button. Ignore the fakes.',
+  help: [
+    'Wait for FIRE! on green, then tap your half or 🔫. The faster tap scores.',
+    'Tap early and your rival gets the point.',
+    'Ignore the fake words and pictures.',
+    'If nobody taps within 3 seconds, no point.',
+    'First to 3, at most 9 rounds. Then most points wins, or it is a draw.',
+  ],
   controls: [{ id: 'draw', label: '🔫', aria: 'draw' }],
   create(api) {
     const { W, H } = api;

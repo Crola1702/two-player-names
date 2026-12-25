@@ -6,6 +6,13 @@ export default {
   icon: '🎩',
   rule: 'Four hits take the family business. Cover breaks. 60s limit.',
   control: 'Joystick to strafe, 💥 to shoot. 6 bullets, then reload.',
+  help: [
+    'Strafe with your joystick. Press or hold 💥 to shoot straight ahead.',
+    'Four hits take your rival out.',
+    'You have 6 bullets, then an automatic reload.',
+    'Crates and tables block bullets and break after 3 hits.',
+    'After 60 seconds more hearts wins. Equal hearts is a draw.',
+  ],
   controls: ['stick', { id: 'fire', label: '💥', aria: 'shoot' }],
   create(api) {
     const { W, H } = api;

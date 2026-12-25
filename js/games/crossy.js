@@ -8,6 +8,12 @@ export default {
   icon: '🐔',
   rule: `Cross the road ${GOAL} times first. A car sends you back. 90s limit.`,
   control: '▲ hops forward, ◀ ▶ step sideways.',
+  help: [
+    '▲ hops forward, ◀ and ▶ step sideways, from your own point of view.',
+    'A car sends you back to your start.',
+    'Reaching the far side is one crossing, then you start again. First to 3 wins.',
+    'After 90 seconds whoever got further wins. Dead even is a draw.',
+  ],
   controls: [{ id: 'left', label: '◀', aria: 'left' }, { id: 'up', label: '▲', aria: 'forward' }, { id: 'right', label: '▶', aria: 'right' }],
   create(api) {
     const { W, H } = api;

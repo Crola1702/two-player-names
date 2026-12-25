@@ -14,5 +14,11 @@ import meteor from './meteor.js';
 import duel from './duel.js';
 import ship from './ship.js';
 import carrom from './carrom.js';
+import hockey from './hockey.js';
+import snakes from './snakes.js';
+import paint from './paint.js';
+import connect from './connect.js';
+import golf from './golf.js';
 
-export const GAMES = [survival, bomb, matching, tictactoe, assault, music, mafia, maze, crossy, hammer, whirlwind, mommy, meteor, duel, ship, carrom];
+export const GAMES = [survival, bomb, matching, tictactoe, assault, music, mafia, maze, crossy, hammer, whirlwind, mommy, meteor, duel, ship, carrom,
+  hockey, snakes, paint, connect, golf];

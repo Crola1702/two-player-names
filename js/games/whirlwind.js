@@ -6,6 +6,13 @@ export default {
   icon: '🌪️',
   rule: 'Knock the other top out of the ring. Best of 5. The ring shrinks.',
   control: 'Tilt your joystick to push your top. Speed hits harder.',
+  help: [
+    'Tilt your joystick to push your top.',
+    'Crashes knock both back, and the faster top shoves harder.',
+    'Leave the ring and you lose the round. Both out at once scores nothing.',
+    'After 8 seconds the ring shrinks.',
+    'First to 3 rounds, at most 7. Then most rounds wins, or it is a draw.',
+  ],
   controls: ['stick'],
   create(api) {
     const { W, H } = api;

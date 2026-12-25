@@ -6,6 +6,12 @@ export default {
   icon: '🧱',
   rule: 'Tiles crack and fall. Be the last one standing.',
   control: 'Move with your joystick. Never stop.',
+  help: [
+    'Every tile you stand on cracks and soon falls. Never stop moving with your joystick.',
+    'More tiles crack on their own, in mirrored pairs, faster and faster.',
+    'Players bump into each other, so you can push your rival.',
+    'Fall down a hole and you lose. Both falling at once is a draw.',
+  ],
   controls: ['stick'],
   create(api) {
     const { W, H } = api;

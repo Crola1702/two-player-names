@@ -23,6 +23,7 @@
         <span class="c2"><b id="s2">0</b> RED ■</span>
       </div>
     </header>
+    <button id="help-open">❔ How to play</button>
     <nav id="grid" aria-label="Games"></nav>
     <footer>
       <button id="reset">Reset score</button>
@@ -33,6 +34,14 @@
   </main>
   <div id="play" hidden></div>
   <div id="overlay" hidden></div>
+  <div id="help" role="dialog" aria-modal="true" aria-labelledby="help-title" hidden>
+    <header>
+      <h2 id="help-title">How to play</h2>
+      <button id="help-flip" aria-label="Turn the text around for the other player">⟲ Flip</button>
+      <button id="help-close">✕ Close</button>
+    </header>
+    <div id="help-body" tabindex="0"></div>
+  </div>
   <script type="module" src="./js/main.js"></script>
 </body>
 </html>

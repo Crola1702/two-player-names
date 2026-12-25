@@ -35,6 +35,13 @@ export default {
   icon: '💣',
   rule: 'Blow up crates and your rival. Last alive wins. Walls close in after 60s.',
   control: 'Joystick to move, 💣 to drop a bomb.',
+  help: [
+    'Move with your joystick and drop bombs with 💣. Last one alive wins.',
+    'Blasts spread in a cross, stop at walls and at the first crate, and set off other bombs. Your own blast hurts you too.',
+    'Some crates hide power-ups: 🔥 longer blasts (up to 5), +💣 more bombs at once (up to 4). Flames destroy loose ones.',
+    'After 60 seconds walls close in from the edges and crush anyone under them.',
+    'Both caught at once is a draw.',
+  ],
   controls: ['stick', { id: 'bomb', label: '💣', aria: 'drop bomb' }],
   create(api) {
     const { W, H } = api;
