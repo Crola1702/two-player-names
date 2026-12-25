@@ -1,4 +1,4 @@
-import { avatar, box, clamp, COLORS, disc, text, W, winnerOf } from '../engine.js';
+import { avatar, backdrop, box, clamp, COLORS, layer, stamp, text, W, winnerOf } from '../engine.js';
 
 export const PR = 12;
 export const SPEED = 140; // walking speed
@@ -7,6 +7,7 @@ const CAP = 70;
 export const DASH = { time: 0.3, cool: 1.4, speed: 360 };
 const EDGE = 12;
 const THICK = 7; // half depth of a line of spikes
+const DASHES = [10, 6];
 
 /** Longest walk along a side of length `len` to reach one of the two gaps at f and 1 - f. */
 export const travel = (len, f) => len * Math.max(f, 0.5 - f);
@@ -61,6 +62,58 @@ export function struck(wave, line, t, pl, w, h) {
 }
 export const waveEnd = (wave, w, h) => wave.warn + Math.max(...wave.lines.map((l) => l.delay + (l.axis === 'x' ? w : h) / wave.speed));
 
+/** Stone floor inside a bevelled frame, which turns red in sudden death. */
+function paintRoom(c, width, H, sudden) {
+  const w = width - EDGE * 2;
+  const h = H - EDGE * 2;
+  c.fillStyle = sudden ? '#5c2230' : '#585d76';
+  c.fillRect(0, 0, width, H);
+  c.translate(EDGE, EDGE);
+  backdrop(c, w, h, '#24263f', '#1e2036', () => {
+    for (let row = 0; row * 36 < h; row++) {
+      for (let x = row % 2 ? -26 : 0; x < w; x += 52) {
+        const shade = (row * 7 + Math.floor(x / 52) * 3 + 20) % 3;
+        c.fillStyle = ['#ffffff05', '#ffffff0b', '#00000018'][shade];
+        c.fillRect(x + 1, row * 36 + 1, 50, 34);
+        c.fillStyle = '#0005';
+        c.fillRect(x + 1, row * 36 + 35, 50, 1);
+      }
+    }
+  });
+  c.lineWidth = 2;
+  c.strokeStyle = '#0009';
+  c.strokeRect(-1, -1, w + 2, h + 2);
+  c.strokeStyle = sudden ? '#ff8a95' : '#a4aac8';
+  c.strokeRect(-EDGE + 2, -EDGE + 2, width - 4, H - 4);
+}
+
+/** One spike pointing along +x: two-tone blade, shadow and red backing. */
+function paintSpike(c, turn) {
+  const tri = (x, y) => {
+    c.beginPath();
+    c.moveTo(THICK + 4 + x, y);
+    c.lineTo(-THICK + x, -7 + y);
+    c.lineTo(-THICK + x, 7 + y);
+    c.closePath();
+  };
+  c.translate(12, 12);
+  c.rotate((turn * Math.PI) / 2);
+  c.fillStyle = '#0008';
+  tri(1.5, 1.5);
+  c.fill();
+  c.fillStyle = '#f6f8ff';
+  tri(0, 0);
+  c.fill();
+  c.fillStyle = '#aab3da';
+  c.beginPath();
+  c.moveTo(THICK + 4, 0);
+  c.lineTo(-THICK, 7);
+  c.lineTo(-THICK, 0);
+  c.fill();
+  c.fillStyle = '#ff5d6c';
+  c.fillRect(-THICK - 3, -7, 4, 14);
+}
+
 export default {
   id: 'spikes',
   name: 'Spike Attacks',
@@ -75,6 +128,7 @@ export default {
     'After 45 seconds the gaps close. At 70 seconds more lives wins. Equal lives is a draw.',
   ],
   controls: ['stick', { id: 'dash', label: '💨', aria: 'dash' }],
+  opaque: true,
   create(api) {
     const { W: width, H } = api;
     const w = width - EDGE * 2;
@@ -107,7 +161,9 @@ export default {
           const s = api.stick(p);
           const m = Math.hypot(s.x, s.y);
           if (m > 0.2) { pl.dx = s.x / m; pl.dy = s.y / m; }
+          const leaping = pl.dash > 0;
           pl.dash -= dt;
+          if (leaping && pl.dash <= 0) api.burst(pl.x + EDGE, pl.y + EDGE, '#cfd4f066', 0, 'ring');
           pl.cool -= dt;
           pl.safe -= dt;
           const vx = pl.dash > 0 ? pl.dx * DASH.speed : s.x * SPEED;
@@ -143,14 +199,24 @@ export default {
         players.forEach((pl, p) => api.status(p, `${'♥'.repeat(Math.max(0, pl.lives))} · ${pl.cool > 0 ? 'recharging' : 'LEAP READY'} · ${time > SUDDEN ? 'SUDDEN DEATH' : `wave ${n + 1}`}`));
       },
       draw(g) {
-        box(g, 0, 0, width, H, time > SUDDEN ? '#4a1c28' : '#4b4f63', 0);
-        box(g, EDGE, EDGE, w, h, '#20223a', 4);
+        const sudden = time > SUDDEN;
+        layer(g, `spikes|room|${sudden}`, H, (c) => paintRoom(c, width, H, sudden), true);
         g.save();
         g.translate(EDGE, EDGE);
         const warning = t >= 0 && t < wave.warn;
         if (warning) {
           for (const c of wave.gaps.x) box(g, 0, c - wave.gapW / 2, w, wave.gapW, '#4dff9a2a', 0);
           for (const c of wave.gaps.y) box(g, c - wave.gapW / 2, 0, wave.gapW, h, '#4dff9a2a', 0);
+          g.strokeStyle = '#4dff9aaa';
+          g.lineWidth = 2;
+          g.setLineDash(DASHES);
+          g.beginPath();
+          for (const side of [-1, 1]) {
+            for (const c of wave.gaps.x) { g.moveTo(0, c + (side * wave.gapW) / 2); g.lineTo(w, c + (side * wave.gapW) / 2); }
+            for (const c of wave.gaps.y) { g.moveTo(c + (side * wave.gapW) / 2, 0); g.lineTo(c + (side * wave.gapW) / 2, h); }
+          }
+          g.stroke();
+          g.setLineDash([]);
         }
         for (const line of wave.lines) {
           const x = line.axis === 'x';
@@ -166,27 +232,20 @@ export default {
             }
           }
           if (pos === null) continue;
-          g.fillStyle = '#e8ecff';
+          const turn = (x ? 0 : 1) + (line.dir > 0 ? 0 : 2);
+          const paintTurned = (c) => paintSpike(c, turn);
           for (let at = 7; at < side; at += 14) {
             if (wave.gaps[line.axis].some((c) => Math.abs(at - c) < wave.gapW / 2 + 4)) continue;
-            g.save();
-            g.translate(x ? pos : at, x ? at : pos);
-            g.rotate((x ? 0 : Math.PI / 2) + (line.dir > 0 ? 0 : Math.PI));
-            g.beginPath();
-            g.moveTo(THICK + 4, 0);
-            g.lineTo(-THICK, -7);
-            g.lineTo(-THICK, 7);
-            g.fill();
-            box(g, -THICK - 3, -7, 4, 14, '#ff5d6c', 0);
-            g.restore();
+            stamp(g, `spikes|spike|${turn}`, x ? pos : at, x ? at : pos, 24, 24, paintTurned);
           }
         }
         players.forEach((pl, p) => {
           if (pl.safe > 0 && Math.floor(pl.safe * 10) % 2) return;
           const up = pl.dash > 0;
-          if (up) disc(g, pl.x, pl.y, PR, '#0008');
-          avatar(g, pl.x, up ? pl.y - 6 : pl.y, up ? PR * 1.35 : PR, p);
-          text(g, '♥'.repeat(Math.max(0, pl.lives)), pl.x, pl.y + (p ? 22 : -22), 10, '#ff8fa0', p ? Math.PI : 0);
+          // "Up" is away from the ground as its owner sees it; the shadow stays on the spot.
+          const lift = up ? 4 + 8 * Math.sin(Math.PI * clamp(1 - pl.dash / DASH.time, 0, 1)) : 0;
+          avatar(g, pl.x, pl.y + (p ? lift : -lift), up ? PR * 1.35 : PR, p, { dx: pl.dx, dy: pl.dy, lift });
+          text(g, '♥'.repeat(Math.max(0, pl.lives)), pl.x, pl.y + (p ? 22 : -22), 11, '#ff8fa0', p ? Math.PI : 0);
         });
         g.restore();
       },

@@ -1,6 +1,63 @@
-import { avatar, box, COLORS, disc, rand, text, winnerOf } from '../engine.js';
+import { avatar, backdrop, box, cached, COLORS, disc, layer, rand, text, winnerOf } from '../engine.js';
 
 const GOAL = 3;
+
+/** Asphalt lanes with kerbs, and grass where nobody drives. */
+function paintRoad(c, W, H, lanes, rh) {
+  // Looks scattered, but is the same on every repaint.
+  const at = (n) => Math.abs((Math.sin(n * 127.1) * 43758.5453) % 1);
+  backdrop(c, W, H, '#2b2d3d', '#2b2d3d', () => {
+    lanes.forEach((lane, r) => {
+      const y = r * rh;
+      if (lane) {
+        c.fillStyle = '#ffffff40';
+        for (let x = 8; x < W; x += 44) c.fillRect(x, y, 20, 1.5);
+        return;
+      }
+      c.fillStyle = '#2f7a4a';
+      c.fillRect(0, y, W, rh);
+      c.fillStyle = '#1f4a32';
+      c.fillRect(0, y, W, 2);
+      c.fillRect(0, y + rh - 2, W, 2);
+      c.strokeStyle = '#7fd86b66';
+      c.lineWidth = 1.5;
+      for (let i = 0; i < 22; i++) {
+        const x = at(r * 40 + i) * W;
+        const ty = y + 8 + at(r * 40 + i + 500) * (rh - 14);
+        c.beginPath();
+        c.moveTo(x - 3, ty - 3);
+        c.lineTo(x, ty + 2);
+        c.lineTo(x + 3, ty - 3);
+        c.stroke();
+      }
+    });
+  });
+}
+
+/** Car of len by h seen from above, nose and headlights towards +x, in a sprite with 14 units of room at each end. */
+function paintCar(c, len, h, color, forward) {
+  c.translate(14, 4);
+  if (!forward) {
+    c.translate(len, 0);
+    c.scale(-1, 1);
+  }
+  const beam = c.createRadialGradient(len, h / 2, 0, len, h / 2, 13);
+  beam.addColorStop(0, '#fff6a877');
+  beam.addColorStop(1, '#fff6a800');
+  c.fillStyle = beam;
+  c.fillRect(len - 13, h / 2 - 13, 26, 26);
+  box(c, -2, 0, len + 4, h + 3, '#0006', 9); // shadow
+  c.fillStyle = '#0b0c14';
+  for (const x of [5, len - 14]) for (const y of [-2, h - 3]) c.fillRect(x, y, 9, 5);
+  box(c, 0, 0, len, h, color, 8);
+  c.fillStyle = '#ffffff40';
+  c.fillRect(7, 2, len - 14, 2);
+  c.fillStyle = '#0003';
+  c.fillRect(7, h - 4, len - 14, 2);
+  box(c, len - 17, 3, 10, h - 6, '#cfefff', 3);
+  box(c, 6, 4, 5, h - 8, '#1d2440', 2);
+  for (const y of [5, h - 5]) disc(c, len - 2.5, y, 2.5, '#fff6a8');
+}
 
 export default {
   id: 'crossy',
@@ -15,6 +72,7 @@ export default {
     'After 90 seconds whoever got further wins. Dead even is a draw.',
   ],
   controls: [{ id: 'left', label: '◀', aria: 'left' }, { id: 'up', label: '▲', aria: 'forward' }, { id: 'right', label: '▶', aria: 'right' }],
+  opaque: true,
   create(api) {
     const { W, H } = api;
     const rows = Math.floor(H / 40);
@@ -33,6 +91,7 @@ export default {
       lanes[r] = { len, gap, count, speed, offset, color };
       lanes[rows - 1 - r] = { len, gap, count, speed: -speed, offset, color, mirror: true };
     }
+    const roadKey = `crossy|road|${lanes.map((l) => (l ? 1 : 0)).join('')}`;
     const home = (p) => (p ? 0 : rows - 1);
     const players = [0, 1].map((p) => ({ x: W / 2 + (p ? -step : step), row: home(p), wins: 0, stun: 0 }));
     let time = 0;
@@ -84,17 +143,21 @@ export default {
         players.forEach((pl, p) => api.status(p, `${pl.wins}/${GOAL} crossings · ${Math.max(0, Math.ceil(90 - time))}s`));
       },
       draw(g) {
-        for (let r = 0; r < rows; r++) {
-          const lane = lanes[r];
-          box(g, 0, r * rh, W, rh, lane ? '#2b2d3d' : '#2f7a4a', 0);
-          if (!lane) continue;
-          for (let x = 8; x < W; x += 44) box(g, x, r * rh, 20, 1.5, '#ffffff30', 0);
-          for (const x of cars(lane)) {
-            box(g, x, r * rh + 6, lane.len, rh - 12, lane.color, 8);
-            box(g, x + (lane.speed > 0 ? lane.len - 17 : 7), r * rh + 9, 10, rh - 18, '#cfefff', 3);
-            disc(g, x + (lane.speed > 0 ? lane.len - 2 : 2), r * rh + rh / 2, 3, '#fff6a8');
-          }
-        }
+        // The lanes are random, so the key names them.
+        layer(g, roadKey, H, (c) => paintRoad(c, W, H, lanes, rh), true);
+        const smooth = g.imageSmoothingEnabled;
+        g.imageSmoothingEnabled = false; // cars map 1:1, as layers do
+        lanes.forEach((lane, r) => {
+          if (!lane) return;
+          const len = Math.round(lane.len); // whole units keep the sprites few
+          const h = rh - 12;
+          const forward = (lane.mirror ? -lane.speed : lane.speed) > 0;
+          lane.key ||= `crossy|car|${len}|${lane.color}|${forward}`;
+          // One lookup per lane: nothing else is cached while these are drawn.
+          const car = cached(g, lane.key, len + 28, h + 8, (c) => paintCar(c, len, h, lane.color, forward));
+          for (const x of cars(lane)) g.drawImage(car, x + (lane.len - len) / 2 - 14, r * rh + 2, len + 28, h + 8);
+        });
+        g.imageSmoothingEnabled = smooth;
         text(g, '🏁 RED GOAL', W - 62, H - rh / 2, 13, '#ffd0d5', Math.PI);
         text(g, '🏁 BLUE GOAL', 66, rh / 2, 13, '#cfe6ff');
         players.forEach((pl, p) => {

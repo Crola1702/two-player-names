@@ -1,4 +1,4 @@
-import { avatar, box, COLORS, NAMES, text, W, winnerOf } from '../engine.js';
+import { avatar, backdrop, box, COLORS, disc, glow, layer, NAMES, text, W, winnerOf } from '../engine.js';
 
 export const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // up, right, down, left
 const CELL = 12;
@@ -27,6 +27,38 @@ export function crawl(board, cols, rows, snakes) {
   return dead;
 }
 
+/** Dim circuit board at cell pitch, with the deadly wall glowing around it. */
+function paintBoard(c, H, top, height) {
+  backdrop(c, W, H, '#0d0f22', '#0a0b1a', () => {
+    c.strokeStyle = '#8f9cff';
+    c.globalAlpha = 0.06;
+    c.lineWidth = 1;
+    for (let x = CELL; x < W; x += CELL) c.strokeRect(x, top, 0, height);
+    for (let y = top + CELL; y < top + height; y += CELL) c.strokeRect(0, y, W, 0);
+    c.globalAlpha = 0.12;
+    c.lineWidth = 2;
+    for (let i = 0; i < 26; i++) {
+      // Fixed scatter: a painter must not draw game random numbers.
+      const x = (((i * 11) % 28) + 1) * CELL + CELL / 2;
+      const y = top + (((i * 17) % Math.floor(height / CELL - 6)) + 2) * CELL + CELL / 2;
+      const run = (i % 2 ? 1 : -1) * CELL * (2 + (i % 3));
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x + run / 2, y);
+      c.lineTo(x + run / 2 + CELL, y + CELL);
+      c.lineTo(x + run / 2 + CELL, y + CELL * (2 + (i % 2)));
+      c.stroke();
+      disc(c, x, y, 2.5, '#8f9cff');
+    }
+  });
+  c.strokeStyle = '#ffe36b';
+  for (const [width, alpha] of [[14, 0.08], [8, 0.16], [2, 1]]) {
+    c.lineWidth = width;
+    c.globalAlpha = alpha;
+    c.strokeRect(1, top + 1, W - 2, height - 2);
+  }
+}
+
 export default {
   id: 'snakes',
   name: 'Light Snakes',
@@ -41,6 +73,7 @@ export default {
     'First to 3 rounds, at most 7. Then most rounds wins, or it is a draw.',
   ],
   controls: ['stick'],
+  opaque: true,
   create(api) {
     const { H } = api;
     const cols = W / CELL;
@@ -54,6 +87,7 @@ export default {
     let acc;
     let wait = 0;
     let message = '';
+    let paths; // cells of each trail in order, for drawing only
     const reset = () => {
       board = new Uint8Array(cols * rows);
       snakes = [0, 1].map((p) => {
@@ -62,6 +96,7 @@ export default {
         board[y * cols + x] = p + 1;
         return { x, y, dir: p ? 2 : 0, queue: [] };
       });
+      paths = snakes.map((s) => [s.x, s.y]);
       time = 0;
       acc = -0.6; // short breather before moving
       message = '';
@@ -90,6 +125,7 @@ export default {
         while (acc >= tick && wait <= 0) {
           acc -= tick;
           const dead = crawl(board, cols, rows, snakes);
+          snakes.forEach((s, p) => dead[p] || paths[p].push(s.x, s.y));
           if (!dead[0] && !dead[1]) continue;
           const w = dead[0] && dead[1] ? -1 : dead[0] ? 1 : 0;
           if (w >= 0) score[w]++;
@@ -98,26 +134,62 @@ export default {
           wait = 1.4;
           api.shake(8);
           api.sfx('boom');
-          snakes.forEach((s, p) => dead[p] && api.burst((s.x + 0.5) * CELL, top + (s.y + 0.5) * CELL, COLORS[p], 24));
+          snakes.forEach((s, p) => {
+            if (!dead[p]) return;
+            const x = (s.x + 0.5) * CELL;
+            const y = top + (s.y + 0.5) * CELL;
+            api.burst(x, y, COLORS[p], 24, 'spark');
+            api.burst(x, y, '#fff', 0, 'ring');
+          });
         }
         for (const p of [0, 1]) api.status(p, `${score[p]} of 3 rounds`);
       },
       draw(g) {
-        box(g, 0, top, W, rows * CELL, '#0a0b1a', 0);
-        g.strokeStyle = '#ffe36b';
-        g.lineWidth = 2;
-        g.strokeRect(1, top + 1, W - 2, rows * CELL - 2);
-        for (let i = 0; i < board.length; i++) {
-          if (!board[i]) continue;
-          const x = (i % cols) * CELL;
-          const y = top + Math.floor(i / cols) * CELL;
-          box(g, x + 1, y + 1, CELL - 2, CELL - 2, COLORS[board[i] - 1], board[i] === 1 ? 5 : 1);
-          if (board[i] === 2) box(g, x + 4, y + 4, CELL - 8, CELL - 8, '#fff', 0);
-        }
-        snakes.forEach((s, p) => avatar(g, (s.x + 0.5) * CELL, top + (s.y + 0.5) * CELL, 9, p));
+        layer(g, 'snakes|board', H, (c) => paintBoard(c, H, top, rows * CELL), true);
+        paths.forEach((path, p) => {
+          g.beginPath();
+          for (let i = 0; i < path.length; i += 2) g.lineTo((path[i] + 0.5) * CELL, top + (path[i + 1] + 0.5) * CELL);
+          g.lineCap = p ? 'square' : 'round';
+          g.lineJoin = p ? 'miter' : 'round';
+          g.strokeStyle = COLORS[p];
+          g.lineWidth = 10;
+          g.stroke();
+          g.strokeStyle = p ? '#ff8a95' : '#86c4ff';
+          g.lineWidth = 4;
+          g.stroke();
+          // Dots for blue, squares for red: trails differ by more than colour.
+          g.fillStyle = '#fff';
+          g.beginPath();
+          for (let i = 0; i < path.length - 2; i += 2) {
+            const x = (path[i] + 0.5) * CELL;
+            const y = top + (path[i + 1] + 0.5) * CELL;
+            if (p) g.rect(x - 2, y - 2, 4, 4);
+            else {
+              g.moveTo(x + 2, y);
+              g.arc(x, y, 2, 0, 7);
+            }
+          }
+          g.fill();
+        });
+        snakes.forEach((s, p) => {
+          const x = (s.x + 0.5) * CELL;
+          const y = top + (s.y + 0.5) * CELL;
+          const [dx, dy] = DIRS[s.dir];
+          glow(g, x, y, 20, p ? '#ff4d5e66' : '#3b9dff66');
+          avatar(g, x, y, 9, p);
+          for (const side of [-4.5, 4.5]) {
+            const ex = x + dx * 8 - dy * side;
+            const ey = y + dy * 8 + dx * side;
+            disc(g, ex, ey, 2.8, '#fff');
+            disc(g, ex + dx, ey + dy, 1.4, '#0b0c1a');
+          }
+        });
         if (message) {
-          text(g, message, W / 2, H / 2 + 30, 28);
-          text(g, message, W / 2, H / 2 - 30, 28, '#fff', Math.PI);
+          for (const p of [0, 1]) {
+            const y = H / 2 + (p ? -30 : 30);
+            box(g, W / 2 - 126, y - 24, 252, 48, '#000c', 12);
+            text(g, message, W / 2, y, 28, '#fff', p ? Math.PI : 0);
+          }
         }
       },
     };

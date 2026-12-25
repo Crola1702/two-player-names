@@ -1,4 +1,4 @@
-import { avatar, box, disc, text } from '../engine.js';
+import { avatar, backdrop, box, disc, layer, shadow, stamp, text } from '../engine.js';
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
@@ -29,6 +29,81 @@ export function blast(grid, bombs, first) {
   return { cells, crates, exploded };
 }
 
+/** Checkered floor with the fixed pillars already standing. */
+function paintFloor(c, W, H, C, R, size, top) {
+  backdrop(c, W, H, '#14152c', '#14152c', () => {
+    for (let y = 0; y < R; y++) {
+      for (let x = 0; x < C; x++) {
+        c.fillStyle = (x + y) % 2 ? '#22264d' : '#272b55';
+        c.fillRect(x * size, top + y * size, size, size);
+        if (!(x % 2 && y % 2)) continue;
+        c.translate(x * size, top + y * size);
+        paintPillar(c, size);
+        c.translate(-x * size, -top - y * size);
+      }
+    }
+  });
+}
+
+function paintPillar(c, s) {
+  box(c, 1, 1, s - 2, s - 2, '#454b86', 6);
+  box(c, 1, 1, s - 2, s - 8, '#6c74b8', 6);
+  box(c, 5, 4, s - 10, s - 15, '#7f87cc', 4);
+  c.fillStyle = '#ffffff55';
+  c.fillRect(6, 2.5, s - 12, 1.5);
+}
+
+function paintCrate(c, s) {
+  box(c, 2, 2, s - 4, s - 4, '#6b4522', 4);
+  box(c, 3, 3, s - 6, s - 9, '#a8743a', 3);
+  box(c, 7, 7, s - 14, s - 17, '#c28d4b', 2);
+  c.fillStyle = '#6b452288';
+  for (let y = 13; y < s - 12; y += 7) c.fillRect(7, y, s - 14, 1.5);
+  c.strokeStyle = '#8a5c2c';
+  c.lineWidth = 4;
+  c.beginPath();
+  c.moveTo(8, s - 12);
+  c.lineTo(s - 8, 8);
+  c.stroke();
+  for (const x of [6, s - 6]) for (const y of [6, s - 9]) disc(c, x, y, 1.6, '#f0d9a8');
+}
+
+/** Body of radius 18 in a square of side 44. The owner mark keeps the player's shape. */
+function paintBomb(c, owner) {
+  c.translate(22, 22);
+  disc(c, 0, 0, 18, '#05050a');
+  c.lineWidth = 1.5;
+  c.strokeStyle = '#8890c066';
+  c.beginPath();
+  c.arc(0, 0, 17, 0, 7);
+  c.stroke();
+  disc(c, -7, -8, 4, '#ffffff55');
+  disc(c, -8, -9, 1.6, '#fff');
+  box(c, 4, -17, 9, 7, '#6c74b8', 2);
+  if (owner) box(c, -6, -5, 12, 12, '#ff4d5e', 2);
+  else disc(c, 0, 1, 6.5, '#3b9dff');
+}
+
+/** Fire reaching the edges of its cell. */
+function paintFlame(c, s) {
+  const m = s / 2;
+  const burst = (outer, inner, points, turn, color) => {
+    c.fillStyle = color;
+    c.beginPath();
+    for (let i = 0; i < points * 2; i++) {
+      const a = turn + (i * Math.PI) / points;
+      const r = i % 2 ? inner : outer;
+      c.lineTo(m + Math.cos(a) * r, m + Math.sin(a) * r);
+    }
+    c.fill();
+  };
+  box(c, 2, 2, s - 4, s - 4, '#ff5b2e', 12);
+  burst(m * 0.98, m * 0.62, 8, 0, '#ff8a1f');
+  burst(m * 0.74, m * 0.42, 6, 0.3, '#ffb020');
+  disc(c, m, m, m * 0.34, '#ffe36b');
+  disc(c, m, m, m * 0.16, '#fff8d0');
+}
+
 export default {
   id: 'bomb',
   name: 'Bomb Man',
@@ -43,6 +118,7 @@ export default {
     'Both caught at once is a draw.',
   ],
   controls: ['stick', { id: 'bomb', label: '💣', aria: 'drop bomb' }],
+  opaque: true,
   create(api) {
     const { W, H } = api;
     const C = 9;
@@ -69,6 +145,7 @@ export default {
       }
     }
     const players = spawns.map(([x, y]) => ({ x, y, range: 2, count: 1, alive: true }));
+    const look = [{ dx: 0, dy: -1 }, { dx: 0, dy: 1 }]; // eyes only
     let bombs = [];
     let flames = [];
     let time = 0;
@@ -96,7 +173,11 @@ export default {
     function explode(first) {
       const res = blast(grid, bombs, first);
       for (const k of res.cells) if (!res.crates.has(k)) items.delete(k);
-      for (const k of res.crates) { const [x, y] = k.split(',').map(Number); grid[y][x] = 0; }
+      for (const k of res.crates) {
+        const [x, y] = k.split(',').map(Number);
+        grid[y][x] = 0;
+        api.burst((x + 0.5) * size, top + (y + 0.5) * size, '#c28d4b', 6, 'chip');
+      }
       bombs = bombs.filter((b) => !res.exploded.has(b));
       flames.push({ cells: res.cells, t: 0.45 });
       api.shake(6);
@@ -114,7 +195,9 @@ export default {
       update(dt) {
         time += dt;
         players.forEach((pl, p) => {
-          walk(pl, api.stick(p), 3.2 * dt);
+          const s = api.stick(p);
+          if (s.x || s.y) { look[p].dx = s.x; look[p].dy = s.y; }
+          walk(pl, s, 3.2 * dt);
           const k = `${Math.round(pl.x)},${Math.round(pl.y)}`;
           const item = items.get(k);
           if (item && grid[Math.round(pl.y)][Math.round(pl.x)] === 0) {
@@ -158,32 +241,40 @@ export default {
       draw(g) {
         const px = (x) => (x + 0.5) * size;
         const py = (y) => top + (y + 0.5) * size;
-        box(g, 0, top, W, R * size, '#22264d', 0);
+        layer(g, `bomb|floor|${R}`, H, (c) => paintFloor(c, W, H, C, R, size, top), true);
+        const tile = (key, x, y, paint) => stamp(g, key, px(x), py(y), size, size, (c) => paint(c, size));
+        const smooth = g.imageSmoothingEnabled;
+        g.imageSmoothingEnabled = false; // tiles map 1:1, as layers do
         grid.forEach((row, y) => row.forEach((v, x) => {
-          if (v === 1) box(g, x * size + 1, top + y * size + 1, size - 2, size - 2, '#6c74b8');
-          if (v === 2) {
-            box(g, x * size + 2, top + y * size + 2, size - 4, size - 4, '#a8743a');
-            box(g, x * size + 7, top + y * size + 7, size - 14, size - 14, '#c28d4b', 3);
-          }
+          if (v === 2) tile('bomb|crate', x, y, paintCrate);
+          else if (v === 1 && !(x % 2 && y % 2)) tile('bomb|pillar', x, y, paintPillar); // closed in
         }));
+        g.imageSmoothingEnabled = smooth;
         for (const [k, kind] of items) {
           const [x, y] = k.split(',').map(Number);
           if (grid[y][x]) continue;
-          disc(g, px(x), py(y), 14, '#2fbf71');
+          shadow(g, px(x), py(y) + 2, 14);
+          disc(g, px(x), py(y), 14, '#17663c');
+          disc(g, px(x), py(y), 12, '#2fbf71');
           text(g, kind === 'range' ? '🔥' : '+💣', px(x), py(y), 13);
         }
         for (const b of bombs) {
-          disc(g, px(b.x), py(b.y), 18 + Math.sin(b.t * 14) * 1.5, '#000'); // wider than the avatar, so it shows underfoot
-          disc(g, px(b.x), py(b.y), 5, b.owner ? '#ff4d5e' : '#3b9dff');
+          const r = 18 + Math.sin(b.t * 14) * 1.5; // wider than the avatar, so it shows underfoot
+          const d = (44 * r) / 18;
+          stamp(g, `bomb|bomb|${b.owner}`, px(b.x), py(b.y), d, d, (c) => paintBomb(c, b.owner));
+          const lit = Math.floor(b.t * 16) % 2;
+          disc(g, px(b.x) + 12, py(b.y) - 17, lit ? 4.5 : 3, '#ff8a1f');
+          disc(g, px(b.x) + 12, py(b.y) - 17, lit ? 2 : 1.5, '#fff8d0');
         }
+        g.imageSmoothingEnabled = false;
         for (const f of flames) {
           for (const k of f.cells) {
             const [x, y] = k.split(',').map(Number);
-            box(g, x * size + 3, top + y * size + 3, size - 6, size - 6, '#ff8a1f', 12);
-            disc(g, px(x), py(y), 8, '#ffe36b');
+            tile('bomb|flame', x, y, paintFlame);
           }
         }
-        players.forEach((pl, p) => pl.alive && avatar(g, px(pl.x), py(pl.y), 13, p));
+        g.imageSmoothingEnabled = smooth;
+        players.forEach((pl, p) => pl.alive && avatar(g, px(pl.x), py(pl.y), 13, p, look[p]));
       },
     };
   },

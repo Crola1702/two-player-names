@@ -1,4 +1,47 @@
-import { avatar, COLORS, disc, dist, NAMES, text, winnerOf } from '../engine.js';
+import { avatar, box, COLORS, disc, dist, NAMES, text, winnerOf } from '../engine.js';
+
+const METAL = [[1, '#2c315f'], [0.45, '#3d447b']]; // two fills only: large discs are the cost here
+
+/**
+ * Grooved metal bowl out to `ring`. Drawn as shapes on every frame: a cached picture of this size
+ * costs more to copy than these few fills.
+ */
+function drawBowl(g, x, y, ring, max) {
+  disc(g, x, y, max + 7, '#05060c');
+  disc(g, x, y, ring + 4, '#ffe36b');
+  for (const [k, color] of METAL) disc(g, x, y, ring * k, color);
+  const arc = (r, from = 0, to = 7) => {
+    g.beginPath();
+    g.arc(x, y, r, from, to);
+    g.stroke();
+  };
+  // Two hairline grooves and a few scratches: wider strokes of this size are slow in software.
+  g.lineWidth = 0.45;
+  g.strokeStyle = '#fff5';
+  arc(ring * 0.64);
+  arc(ring * 0.82);
+  for (let i = 0; i < 8; i++) arc(ring * (0.86 + ((i * 7) % 10) * 0.01), i * 2.4, i * 2.4 + 0.15 + (i % 4) * 0.08);
+  disc(g, x, y, Math.min(5, ring), '#ffffff22');
+}
+
+/** The spinning part under the avatar: a steel hub and three blades reaching r + 6. */
+function drawTop(g, t, r, color) {
+  disc(g, t.x, t.y + 3, r + 3, '#0006');
+  g.save();
+  g.translate(t.x, t.y);
+  g.rotate(t.a);
+  disc(g, 0, 0, r - 1, '#c9cfee');
+  g.fillStyle = color;
+  g.beginPath();
+  for (let i = 0; i < 3; i++) {
+    g.rotate((Math.PI * 2) / 3);
+    g.moveTo(0, -r - 6);
+    g.quadraticCurveTo(9, -r - 1, 11, -r + 8);
+    g.lineTo(-8, -r + 6);
+  }
+  g.fill();
+  g.restore();
+}
 
 export default {
   id: 'whirlwind',
@@ -95,29 +138,17 @@ export default {
         for (const p of [0, 1]) api.status(p, `${score[p]} of 3 rounds`);
       },
       draw(g) {
-        disc(g, W / 2, H / 2, max + 5, '#06060f');
-        disc(g, W / 2, H / 2, ring + 4, '#ffe36b');
-        disc(g, W / 2, H / 2, ring, '#2a2f5e');
-        disc(g, W / 2, H / 2, ring * 0.45, '#333971');
+        drawBowl(g, W / 2, H / 2, ring, max);
         tops.forEach((t, p) => {
-          g.save();
-          g.translate(t.x, t.y);
-          g.rotate(t.a);
-          g.fillStyle = `${COLORS[p]}aa`;
-          for (let i = 0; i < 3; i++) {
-            g.rotate((Math.PI * 2) / 3);
-            g.beginPath();
-            g.moveTo(0, -r - 6);
-            g.lineTo(9, -r + 6);
-            g.lineTo(-9, -r + 6);
-            g.fill();
-          }
-          g.restore();
+          drawTop(g, t, r, COLORS[p]); // shapes: a turning picture is slow in software
           avatar(g, t.x, t.y, r - 3, p);
         });
         if (message) {
-          text(g, message, W / 2, H / 2 + 30, 28, '#fff');
-          text(g, message, W / 2, H / 2 - 30, 28, '#fff', Math.PI);
+          for (const p of [0, 1]) {
+            const y = H / 2 + (p ? -30 : 30);
+            box(g, W / 2 - 90, y - 23, 180, 46, '#000c', 12);
+            text(g, message, W / 2, y, 28, '#fff', p ? Math.PI : 0);
+          }
         }
       },
     };
