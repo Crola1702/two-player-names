@@ -80,12 +80,12 @@ export const TRAITS = {
   fierce: { name: 'Fierce', atk: 1, cost: 1 },
 };
 
-/** Floor colours per height, wall colour, sky and water. */
+/** Floor colours per height, wall colour, sky, lantern glow and water. */
 export const THEMES = [
-  { id: 'crypt', name: 'Moonlit Crypt', floor: ['#6b6888', '#86829f', '#a29ebb'], wall: '#4a4668', sky: '#171533', water: '#3f7fb5' },
-  { id: 'grotto', name: 'Drowned Grotto', floor: ['#4d7a77', '#64938c', '#7eada2'], wall: '#2f5257', sky: '#0e2430', water: '#38a6c9' },
-  { id: 'forge', name: 'Ember Forge', floor: ['#8a6257', '#a37766', '#bd8f78'], wall: '#54393a', sky: '#2a1418', water: '#4a8fb0' },
-  { id: 'garden', name: 'Overgrown Court', floor: ['#6f8a52', '#88a262', '#a3ba75'], wall: '#56604a', sky: '#14281f', water: '#46a0b0' },
+  { id: 'crypt', name: 'Moonlit Crypt', floor: ['#6b6888', '#86829f', '#a29ebb'], wall: '#4a4668', sky: '#171533', glow: '#423a72', water: '#3f7fb5' },
+  { id: 'grotto', name: 'Drowned Grotto', floor: ['#4d7a77', '#64938c', '#7eada2'], wall: '#2f5257', sky: '#0b1f2a', glow: '#1b5a62', water: '#38a6c9' },
+  { id: 'forge', name: 'Ember Forge', floor: ['#8a6257', '#a37766', '#bd8f78'], wall: '#54393a', sky: '#220f14', glow: '#69301f', water: '#4a8fb0' },
+  { id: 'garden', name: 'Overgrown Court', floor: ['#6f8a52', '#88a262', '#a3ba75'], wall: '#56604a', sky: '#102119', glow: '#365a30', water: '#46a0b0' },
 ];
 
 export const TWISTS = {
