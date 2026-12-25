@@ -1,5 +1,5 @@
-import { box, bump, COLORS, disc, rand, text, W, winnerOf } from '../engine.js';
-import { banner, drawAim, drawWind, TURN, turnView } from './ballistics.js';
+import { box, bump, COLORS, disc, rand, shadow, text, W, winnerOf } from '../engine.js';
+import { banner, cloud, drawAim, drawWind, hills, TURN, turnView } from './ballistics.js';
 
 export const G = 500;
 export const ROUNDS = 8;
@@ -48,6 +48,47 @@ export function lob(s, item, wind, dt) {
 export function verdict(hp, round) {
   if (hp[0] > 0 && hp[1] > 0 && round < ROUNDS) return null;
   return winnerOf(Math.max(0, hp[0]), Math.max(0, hp[1]));
+}
+
+/** The thrower's head: smug at rest, scared under fire, sore when hurt, out cold at zero. */
+function head(g, x, y, mood) {
+  disc(g, x, y, 14.5, '#3a2418');
+  disc(g, x, y, 13, '#ffd2a1');
+  g.strokeStyle = g.fillStyle = '#2b1a12';
+  g.lineWidth = 1.8;
+  g.lineCap = 'round';
+  g.beginPath();
+  for (const s of [-1, 1]) {
+    const ex = x + s * 5;
+    if (mood === 'out') {
+      g.moveTo(ex - 2.5, y - 6);
+      g.lineTo(ex + 2.5, y - 1);
+      g.moveTo(ex + 2.5, y - 6);
+      g.lineTo(ex - 2.5, y - 1);
+    } else if (mood !== 'scared') {
+      g.moveTo(ex - 3, y - (mood === 'sore' ? 3 + s * 1.5 : 4));
+      g.lineTo(ex + 3, y - (mood === 'sore' ? 3 - s * 1.5 : 4));
+    }
+  }
+  if (mood === 'smug') {
+    g.moveTo(x - 4, y + 5);
+    g.quadraticCurveTo(x + 2, y + 9, x + 7, y + 3);
+  } else if (mood === 'sore') {
+    g.moveTo(x - 5, y + 7);
+    g.quadraticCurveTo(x, y + 2, x + 5, y + 7);
+  } else if (mood === 'out') {
+    g.moveTo(x - 4, y + 6);
+    g.lineTo(x + 4, y + 6);
+  }
+  g.stroke();
+  if (mood === 'smug' || mood === 'sore') for (const s of [-1, 1]) disc(g, x + s * 5, y - 2, 1.6, '#2b1a12');
+  if (mood === 'sore') box(g, x - 4, y - 13, 12, 5, '#fff', 2); // plaster
+  if (mood !== 'scared') return;
+  for (const s of [-1, 1]) {
+    disc(g, x + s * 5, y - 3, 3.6, '#fff');
+    disc(g, x + s * 5, y - 2.5, 1.7, '#2b1a12');
+  }
+  disc(g, x, y + 6, 3, '#5a2a1c');
 }
 
 export default {
@@ -137,12 +178,25 @@ export default {
       draw(g) {
         view.draw(g, (side) => {
           box(g, 0, 0, W, H, '#7cc4f0', 0);
+          disc(g, 290, 140, 36, '#ffe36b40');
           disc(g, 290, 140, 26, '#ffe36b');
+          cloud(g, 80, 130);
+          cloud(g, 210, 205);
+          hills(g, W, floor, 30, '#a7d5c9', 46, 88);
+          hills(g, W, floor, 160, '#83c07c', 24, 66);
           box(g, 0, floor, W, H - floor, '#5d9c4a', 0);
+          box(g, 0, floor, W, 3, '#8fd06f', 0);
           box(g, 0, floor + 18, W, H - floor, '#7a5433', 0);
+          box(g, 0, floor + 62, W, H - floor, '#65442a', 0);
           g.save();
           g.translate(0, floor);
           const [wx, wy, ww, wh] = WALL;
+          // The shadow on the grass shows where a flying thing is.
+          if (shot) {
+            const near = Math.max(0.35, 1 + shot.y / 500);
+            shadow(g, shot.x, 3, item().r * 1.4 * near, 0.5 * near);
+          }
+          shadow(g, wx + ww / 2, 2, 14, 0.3);
           box(g, wx, wy, ww, wh, '#b5533c', 3);
           g.strokeStyle = '#f0d9c8';
           g.lineWidth = 1.5;
@@ -152,11 +206,19 @@ export default {
             g.lineTo(wx + ww, y);
             g.stroke();
           }
+          box(g, wx + ww - 5, wy, 5, wh, '#0003', 0);
+          box(g, wx - 2, wy - 2, ww + 4, 6, '#d9775c', 2);
           [[HOME, side], [FOE, 1 - side]].forEach(([x, p], right) => {
-            const face = hp[p] <= 0 ? '😵' : hp[p] < 40 ? '🤕' : right ? '😨' : '😏';
+            const mood = hp[p] <= 0 ? 'out' : hp[p] < 40 ? 'sore' : right ? 'scared' : 'smug';
+            shadow(g, x, 1, 18, 0.3);
             box(g, x - 16, -34, 32, 34, COLORS[p], p ? 3 : 16);
+            g.strokeStyle = '#fff';
+            g.lineWidth = 2;
+            g.beginPath();
+            g.roundRect(x - 16, -34, 32, 34, p ? 3 : 16);
+            g.stroke();
             text(g, p ? '■ 2' : '● 1', x, -15, 12);
-            text(g, face, x, -47, 27);
+            head(g, x, -46, mood);
             box(g, x - 34, -86, 68, 11, '#0009', 4);
             box(g, x - 33, -85, 66 * (hp[p] / HP), 9, COLORS[p], 3);
             text(g, String(hp[p]), x, -98, 15, '#06283d');
