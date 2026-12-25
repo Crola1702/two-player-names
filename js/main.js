@@ -1,5 +1,5 @@
 // Shell: menu, how-to, instructions, pause, result, scores and PWA install.
-import { runGame, unlockAudio, setMuted, isMuted, NAMES } from './engine.js';
+import { runGame, unlockAudio, setMuted, isMuted, NAMES, swallowClick } from './engine.js';
 import { GAMES, GROUPS } from './games/index.js';
 
 const $ = (s) => document.querySelector(s);
@@ -32,7 +32,7 @@ function onTap(root, run) {
     const start = downs.get(e.pointerId);
     downs.delete(e.pointerId);
     const end = document.elementFromPoint(e.clientX, e.clientY);
-    if (start && root.contains(end) && (end.closest('button') || root) === start) run(start);
+    if (start && root.contains(end) && (end.closest('button') || root) === start) { swallowClick(); run(start); }
   });
   // Keyboard and assistive technology send a click without a pointer.
   root.addEventListener('click', (e) => e.detail === 0 && run(e.target.closest('button') || root));

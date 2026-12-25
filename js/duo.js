@@ -11,7 +11,7 @@
 //   api.end(w, text) winner 0, 1 or -1 for a draw; if both phones decide at once, the host's word counts
 //   message(m)       from the other phone: untrusted, check every field and never insert it as HTML
 //   freeze(on)       the other phone is silent (true) or back (false): stop clocks meanwhile
-import { sfx, unlockAudio } from './engine.js';
+import { sfx, swallowClick, unlockAudio } from './engine.js';
 import { pair } from './net.js';
 
 const SILENT = 1500;
@@ -39,7 +39,7 @@ function onTap(button, run) {
   button.addEventListener('pointerup', (e) => {
     const mine = down === e.pointerId;
     down = null;
-    if (mine && button.contains(document.elementFromPoint(e.clientX, e.clientY))) run();
+    if (mine && button.contains(document.elementFromPoint(e.clientX, e.clientY))) { swallowClick(); run(); }
   });
   button.addEventListener('click', (e) => e.detail === 0 && run());
 }

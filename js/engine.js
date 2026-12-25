@@ -99,6 +99,22 @@ const SFX = {
 };
 export const sfx = (name) => tone(...SFX[name]);
 
+/**
+ * Call when a button acts on pointerup: the browser still sends a click for that touch, and it would
+ * land on whatever the new screen shows under the finger.
+ */
+export function swallowClick() {
+  const stop = (e) => {
+    if (e.detail === 0) return; // keyboard
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    done();
+  };
+  const done = () => { clearTimeout(timer); removeEventListener('click', stop, true); };
+  const timer = setTimeout(done, 400);
+  addEventListener('click', stop, true);
+}
+
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------- game runner ----------
