@@ -57,6 +57,13 @@ function showOverlay(body, middle = '', single = false) {
   overlay.hidden = false;
 }
 
+/** Pieces flying out of the middle towards both players. */
+const confetti = (winner) => `<div class="confetti w${winner}" aria-hidden="true">${Array.from({ length: 20 }, (_, i) => {
+  const angle = (i / 20) * Math.PI * 2;
+  const far = 110 + (i % 4) * 45;
+  return `<span style="--x:${Math.round(Math.cos(angle) * far)}px;--y:${Math.round(Math.sin(angle) * far * 1.6)}px"></span>`;
+}).join('')}</div>`;
+
 function stop() {
   runner?.destroy();
   runner = null;
@@ -90,8 +97,10 @@ function start(def) {
       save();
       showScore();
       const title = winner < 0 ? 'DRAW!' : `${NAMES[winner]} WINS!`;
-      showOverlay(`<h2 class="w${winner}">${title}</h2><p>${detail}</p><p class="hint">Total: Blue ${score[0]} · Red ${score[1]}</p>`,
-        '<button class="big" data-act="rematch">Rematch</button><button data-act="menu">Menu</button>');
+      const badge = winner < 0 ? '' : `<i class="win-badge c${winner + 1}" aria-hidden="true">${winner + 1}</i>`;
+      showOverlay(`${badge}<h2 class="w${winner}">${title}</h2><p>${detail}</p>
+        <p class="chips" aria-label="Total score"><span class="c1">● Blue ${score[0]}</span><span class="c2">■ Red ${score[1]}</span></p>`,
+        `<button class="big" data-act="rematch">Rematch</button><button data-act="menu">Menu</button>${winner < 0 ? '' : confetti(winner)}`);
       // Ignore taps still in flight from the last move.
       overlay.classList.add('locked');
       setTimeout(() => overlay.classList.remove('locked'), 600);
