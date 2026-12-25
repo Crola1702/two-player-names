@@ -53,8 +53,9 @@ export function clearStamps() {
 /**
  * Canvas for `key` at the pixel scale of g; paint(c) runs once, in logical units 0..w, 0..h.
  * `key` must name everything that changes the art. Draw the result at once: a later call may evict it.
+ * `opaque` drops the alpha channel, which makes a full-screen picture cheaper to draw.
  */
-export function cached(g, key, w, h, paint) {
+export function cached(g, key, w, h, paint, opaque = false) {
   const t = g.getTransform();
   // The longer axis, so a flip or squash along one axis does not repaint on every frame.
   const scale = Math.max(Math.hypot(t.a, t.b), Math.hypot(t.c, t.d));
@@ -70,7 +71,7 @@ export function cached(g, key, w, h, paint) {
   c = document.createElement('canvas');
   c.width = Math.max(1, Math.ceil(w * k));
   c.height = Math.max(1, Math.ceil(h * k));
-  const cg = c.getContext('2d');
+  const cg = c.getContext('2d', { alpha: !opaque });
   cg.scale(c.width / w, c.height / h); // fills the rounded-up canvas, so a full layer has no soft edge
   paint(cg);
   stamps.set(id, c);
@@ -82,8 +83,8 @@ export function cached(g, key, w, h, paint) {
   return c;
 }
 /** Draws the cached art centred on x, y. */
-export function stamp(g, key, x, y, w, h, paint, rot = 0) {
-  const img = cached(g, key, w, h, paint);
+export function stamp(g, key, x, y, w, h, paint, rot = 0, opaque = false) {
+  const img = cached(g, key, w, h, paint, opaque);
   if (!rot) return g.drawImage(img, x - w / 2, y - h / 2, w, h);
   g.save();
   g.translate(x, y);
@@ -91,8 +92,14 @@ export function stamp(g, key, x, y, w, h, paint, rot = 0) {
   g.drawImage(img, -w / 2, -h / 2, w, h);
   g.restore();
 }
-/** A cached full-width picture from the top of the playfield. */
-export const layer = (g, key, h, paint) => stamp(g, key, W / 2, h / 2, W, h, paint);
+/** A cached full-width picture from the top of the playfield. Pass `opaque` if paint covers every pixel. */
+export function layer(g, key, h, paint, opaque = false) {
+  // It maps almost 1:1 onto the screen, where filtering shows nothing but costs ~8x in software raster.
+  const smooth = g.imageSmoothingEnabled;
+  g.imageSmoothingEnabled = false;
+  stamp(g, key, W / 2, h / 2, W, h, paint, 0, opaque);
+  g.imageSmoothingEnabled = smooth;
+}
 
 /** Vertical gradient, an optional low-contrast motif and a vignette. Call it inside layer(). */
 export function backdrop(c, w, h, top, bottom, motif) {
@@ -153,10 +160,10 @@ export function text(g, str, x, y, size = 16, color = '#fff', rot = 0) {
   g.translate(x, y);
   g.rotate(rot);
   if (EMOJI.test(str)) {
-    // Colour emoji are slow to rasterise: paint once per size step, in a box twice the size so nothing is cut.
+    // Colour emoji are slow to rasterise: paint once per size step, in a box with room to spare.
     const b = Math.max(4, Math.ceil(size / 4) * 4);
-    const img = cached(g, `e|${str}|${color}|${b}`, b * 2, b * 2, (c) => write(c, str, b, b, b, color));
-    g.drawImage(img, -size, -size, size * 2, size * 2);
+    const img = cached(g, `e|${str}|${color}|${b}`, b * 1.5, b * 1.5, (c) => write(c, str, b * 0.75, b * 0.75, b, color));
+    g.drawImage(img, -size * 0.75, -size * 0.75, size * 1.5, size * 1.5);
   } else write(g, str, 0, 0, size, color);
   g.restore();
 }
@@ -604,7 +611,7 @@ export function runGame(def, root, { onEnd, onPause }) {
     g.beginPath();
     g.rect(0, 0, W, H);
     g.clip();
-    if (!def.opaque) layer(g, '~bg', H, sky);
+    if (!def.opaque) layer(g, '~bg', H, sky, true);
     else if (shake) { // the shaken picture uncovers its edges
       g.fillStyle = BG;
       g.fillRect(0, 0, W, H);
