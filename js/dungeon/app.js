@@ -460,7 +460,7 @@ export function launch(root, { onExit, onHelp }) {
           tags.set(id, tag);
           tagBox.append(tag);
         }
-        tag.className = `dd-tag dd-t${teamOf(u)}`;
+        tag.className = `dd-tag dd-t${teamOf(u)}${tag.classList.contains('on') ? ' on' : ''}`;
         tag.hidden = u.dead;
         const icons = Object.keys(u.st).map((k) => STATUS[k]).join('') + (u.down !== null ? `💤${u.down}` : '');
         tag.innerHTML = `${icons ? `<span>${icons}</span>` : ''}<u><i style="width:${(100 * u.hp) / u.max}%"></i></u>`;
@@ -470,7 +470,7 @@ export function launch(root, { onExit, onHelp }) {
     function placeTags() {
       for (const [id, tag] of tags) {
         if (!board.units.has(id)) continue;
-        const [x, y] = board.screen(id, ENEMIES[board.units.get(id).u.type]?.boss ? 1.9 : 1.3);
+        const [x, y] = board.screen(id, ENEMIES[board.units.get(id).u.type]?.boss ? 2.1 : 1.5);
         tag.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
       }
     }
@@ -543,6 +543,8 @@ export function launch(root, { onExit, onHelp }) {
       b.className = cls;
       b.textContent = `${e.pick} + ${e.bonus} = ${e.pick + e.bonus} vs ${e.def}: ${label}`;
       b.style.fontSize = '19px';
+      box.querySelectorAll('.dd-d20').forEach((d) => d.classList.add('land', ...(e.crit && !d.classList.contains('drop') ? ['crit'] : !e.hit ? ['miss'] : [])));
+      if (e.crit) box.querySelector('.dd-dice').classList.add('glow');
       sfx(e.hit ? 'good' : 'bad');
       note(`${u.name} → ${target.name}: ${e.pick}+${e.bonus} vs ${e.def}, ${label.toLowerCase()}`);
       await wait(person ? 1200 : 700);
@@ -551,6 +553,11 @@ export function launch(root, { onExit, onHelp }) {
     }
 
     // ----- playing back what the rules did -----
+    /** Flying chips where something happens. Never awaited, and skipped when motion is unwanted. */
+    function chips(at, colors, n, how) {
+      if (at && !fast && !calm()) board.spray(at.x, at.y, colors, n, how);
+    }
+
     const unpaused = () => (paused ? new Promise((done) => { gate = done; }) : null);
     async function play(events) {
       const ms = (n) => (fast || calm() ? 0 : n);
@@ -585,8 +592,13 @@ export function launch(root, { onExit, onHelp }) {
           }
           case 'roll':
             await showDie(e);
-            if (e.hit && used) await show(used, { x: board.units.get(e.on).u.x, y: board.units.get(e.on).u.y });
-            else pop(e.on, 'Miss', '#cfd2ff');
+            if (e.hit && used) {
+              if (e.crit) chips(board.units.get(e.on).u, ['#ffe36b', '#fff', '#ffb02e'], 18, { up: 1.6, spread: 0.9, ms: 600 });
+              await show(used, { x: board.units.get(e.on).u.x, y: board.units.get(e.on).u.y });
+            } else {
+              chips(board.units.get(e.on).u, ['#b9bdd6', '#8c90ad'], 7, { up: 0.3, spread: 0.55, rise: 0.25, ms: 330 });
+              pop(e.on, 'Miss', '#cfd2ff');
+            }
             break;
           case 'opportunity':
             toast('Opportunity attack!', 1100);
@@ -603,17 +615,20 @@ export function launch(root, { onExit, onHelp }) {
             await board.walk(e.id, [e.to], ms(380), 1.2);
             break;
           case 'push':
+            chips(who, ['#c9b79a', '#8f8270'], 8, { up: 0.25, spread: 0.55, rise: 0.1 });
             await board.walk(e.id, [e.to], ms(170), 0.05);
             break;
           case 'bump':
             popAt(e.x, e.y, 'Thud!', '#ffd27a');
             sfx('hit');
+            chips(e, ['#c9b79a', '#fff'], 8, { up: 0.6 });
             await board.shake(e.id, ms(200));
             break;
           case 'fall':
             sfx('bad');
             popAt(e.x, e.y, 'Into the pit!', '#ffd27a');
             note(`${name} is shoved into a pit`);
+            chips(e, ['#8f8270', '#5d5468'], 10, { up: 0.8, spread: 0.5, rise: 0.1, ms: 500 });
             await board.sink(e.id, e.x, e.y, ms(450));
             if (S.units[e.id].hero || ENEMIES[who.type]?.boss) board.pose(e.id);
             break;
@@ -623,6 +638,7 @@ export function launch(root, { onExit, onHelp }) {
             pop(e.id, `-${e.n}`, COLORS[e.type] || '#fff');
             note(`${name} takes ${e.n}${e.type === 'hit' ? '' : ` ${e.type}`} damage`);
             sfx('hit');
+            chips(who, e.type === 'fire' ? ['#ff8a2a', '#ffe36b'] : e.type === 'shock' ? ['#7fe8ff', '#fff'] : ['#fff', '#ffd27a'], 8, { up: 0.7, spread: 0.5 });
             syncTags();
             await board.shake(e.id, ms(220));
             break;
@@ -632,6 +648,7 @@ export function launch(root, { onExit, onHelp }) {
             pop(e.id, `+${e.n}`, '#7dffa8');
             note(`${name} heals ${e.n}`);
             sfx('good');
+            chips(who, ['#7dffa8', '#d9fff0'], 10, { up: -0.8, spread: 0.45, rise: 0.3, ms: 600 });
             syncTags();
             await board.wait(ms(250));
             break;
@@ -649,12 +666,16 @@ export function launch(root, { onExit, onHelp }) {
             board.pose(e.id);
             syncTags();
             pop(e.id, 'Back up!', '#7dffa8');
+            chips(who, ['#7dffa8', '#ffe36b'], 12, { up: -1, spread: 0.5, rise: 0.2, ms: 600 });
             break;
           case 'die':
             if (!who.dead) {
               who.dead = true;
               note(`${name} is defeated`);
-              if (!e.pit) await board.sink(e.id, who.x, who.y, ms(300));
+              if (!e.pit) {
+                chips(who, ['#b08ac8', '#5d4a70', '#e7d7ff'], 14, { up: -0.7, spread: 0.6, rise: 0.25, ms: 620 });
+                await board.sink(e.id, who.x, who.y, ms(300));
+              }
               board.pose(e.id);
               syncTags();
             }
@@ -670,6 +691,7 @@ export function launch(root, { onExit, onHelp }) {
             board.setProps(S.tiles, S.warn, S.collapse);
             sfx('boom');
             note('A barrel explodes');
+            chips(e, ['#ffe36b', '#ff8a2a', '#5a4a48'], 24, { up: 1.8, spread: 1.6, ms: 650 });
             await board.burst(e.x, e.y, '#ff8a2a', 1.7, ms(420));
             break;
           case 'ignite':
@@ -685,6 +707,7 @@ export function launch(root, { onExit, onHelp }) {
           case 'break':
           case 'shrine':
             board.setProps(S.tiles, S.warn, S.collapse);
+            chips(e, ['#c08a48', '#84562a'], 12, { up: 1.2, spread: 0.7 });
             popAt(e.x, e.y, e.e === 'break' ? 'Crack!' : 'The shrine is hit!', '#ffd75e');
             break;
           case 'spawn':
@@ -731,12 +754,19 @@ export function launch(root, { onExit, onHelp }) {
     // ----- highlights, header and buttons -----
     function highlightActive(id) {
       const u = board.units.get(id)?.u;
-      if (u) board.highlight([], [{ x: u.x, y: u.y, color: '#ffe36b' }]);
+      if (u) board.highlight([], [activeRing(u)]);
+      spotlight(id);
+    }
+    const activeRing = (u) => ({ x: u.x, y: u.y, color: '#ffe36b', size: 1.22, pool: true });
+    /** The arrow over the health bar of whoever is acting. */
+    function spotlight(id) {
+      for (const [other, tag] of tags) tag.classList.toggle('on', other === id);
     }
     function marks() {
       const u = active(S);
       const fills = [];
-      const rings = S.over ? [] : [{ x: u.x, y: u.y, color: '#ffe36b' }];
+      const rings = S.over ? [] : [activeRing(u)];
+      spotlight(S.over ? null : u.id);
       for (const p of S.pending) fills.push({ x: p.x, y: p.y, color: '#b06bd6', size: 0.4 });
       if (peer.aim && !mine(u)) rings.push({ x: peer.aim.x, y: peer.aim.y, color: '#ffffff', size: 1.15 });
       if (busy || S.over || !mine(u)) return board.highlight(fills, rings);
