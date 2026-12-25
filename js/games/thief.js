@@ -1,4 +1,4 @@
-import { avatar, box, bump, clamp, COLORS, disc, NAMES, text, W, winnerOf } from '../engine.js';
+import { avatar, backdrop, box, bump, cached, clamp, COLORS, disc, layer, NAMES, shadow, text, W, winnerOf } from '../engine.js';
 
 export const TURNS = 4; // even, so each player is the thief twice
 const TURN = 25;
@@ -10,18 +10,21 @@ const EXIT = 34;
 
 /** Distance along the unit ray to an [x, y, w, h] rectangle, or Infinity. */
 export function rayRect(ox, oy, dx, dy, [x, y, w, h]) {
+  // One block per axis and no arrays: this runs for every ray and wall on every frame.
   let near = 0;
   let far = Infinity;
-  for (const [o, d, lo, hi] of [[ox, dx, x, x + w], [oy, dy, y, y + h]]) {
-    if (!d) {
-      if (o < lo || o > hi) return Infinity;
-      continue;
-    }
-    const a = (lo - o) / d;
-    const b = (hi - o) / d;
+  if (dx) {
+    const a = (x - ox) / dx;
+    const b = (x + w - ox) / dx;
     near = Math.max(near, Math.min(a, b));
     far = Math.min(far, Math.max(a, b));
-  }
+  } else if (ox < x || ox > x + w) return Infinity;
+  if (dy) {
+    const a = (y - oy) / dy;
+    const b = (y + h - oy) / dy;
+    near = Math.max(near, Math.min(a, b));
+    far = Math.min(far, Math.max(a, b));
+  } else if (oy < y || oy > y + h) return Infinity;
   return near <= far ? near : Infinity;
 }
 function rayCircle(ox, oy, dx, dy, c) {
@@ -37,7 +40,16 @@ function rayCircle(ox, oy, dx, dy, c) {
 export function lightReach(o, angle, walls, smokes = []) {
   const dx = Math.cos(angle);
   const dy = Math.sin(angle);
-  return Math.min(RANGE, ...walls.map((w) => rayRect(o.x, o.y, dx, dy, w)), ...smokes.map((s) => rayCircle(o.x, o.y, dx, dy, s)));
+  let d = RANGE;
+  for (let i = 0; i < walls.length; i++) {
+    const w = walls[i];
+    // A wall out of range cannot shorten the ray.
+    const nx = Math.max(w[0] - o.x, 0, o.x - w[0] - w[2]);
+    const ny = Math.max(w[1] - o.y, 0, o.y - w[1] - w[3]);
+    if (nx * nx + ny * ny < (RANGE + 1) ** 2) d = Math.min(d, rayRect(o.x, o.y, dx, dy, w));
+  }
+  for (let i = 0; i < smokes.length; i++) d = Math.min(d, rayCircle(o.x, o.y, dx, dy, smokes[i]));
+  return d;
 }
 /** Is the thief inside the cone with a clear line of sight from the guard? */
 export function seen(guard, thief, walls, smokes = []) {
@@ -78,8 +90,85 @@ export function museum(H) {
   return { walls, loot };
 }
 
+/** Museum parquet, two rugs and the ring of the gem's plinth. */
+function floor(c, w, h) {
+  backdrop(c, w, h, '#2b211f', '#2b211f', () => {
+    for (let y = 0; y < h; y += 40) {
+      for (let x = 0; x < w; x += 40) {
+        const flat = ((x + y) / 40) % 2;
+        for (let i = 0; i < 4; i++) box(c, x + (flat ? 0 : i * 10), y + (flat ? i * 10 : 0), flat ? 39 : 9, flat ? 9 : 39, i % 2 ? '#342724' : '#3a2c27', 1);
+      }
+    }
+    for (const y of [h * 0.3, h * 0.7]) {
+      box(c, w / 2 - 70, y - 30, 140, 60, '#35294a', 6);
+      c.strokeStyle = '#8d7bb055';
+      c.lineWidth = 2;
+      c.strokeRect(w / 2 - 63, y - 23, 126, 46);
+    }
+    disc(c, w / 2, h / 2, 22, '#1d1716');
+    disc(c, w / 2, h / 2, 17, '#4a3a5e');
+  });
+}
+
+/** Vase, framed painting or gem in a 30x30 box. */
+function paintLoot(c, kind) {
+  c.translate(15, 15);
+  c.lineWidth = 1.5;
+  c.strokeStyle = '#000a';
+  if (kind === 'painting') {
+    box(c, -11, -9, 22, 18, '#e8b84a', 2);
+    c.strokeRect(-11, -9, 22, 18);
+    box(c, -8, -6, 16, 12, '#8fd3f4', 0);
+    box(c, -8, 1, 16, 5, '#4fa85f', 0);
+    disc(c, 3, -2, 2.5, '#fff1a0');
+    return;
+  }
+  c.beginPath();
+  if (kind === 'vase') {
+    c.moveTo(-4, -11);
+    c.lineTo(4, -11);
+    c.lineTo(3, -6);
+    c.bezierCurveTo(12, -1, 9, 9, 4, 11);
+    c.lineTo(-4, 11);
+    c.bezierCurveTo(-9, 9, -12, -1, -3, -6);
+    c.closePath();
+    c.fillStyle = '#e07a4a';
+    c.fill();
+    c.stroke();
+    box(c, -8, 0, 16, 3, '#ffe1b0', 0);
+    box(c, -5, -12, 10, 3, '#b8532f', 1);
+    return;
+  }
+  c.moveTo(0, 13);
+  c.lineTo(-13, -3);
+  c.lineTo(-7, -11);
+  c.lineTo(7, -11);
+  c.lineTo(13, -3);
+  c.closePath();
+  c.fillStyle = '#56e0ff';
+  c.fill();
+  c.stroke();
+  c.strokeStyle = '#ffffffcc';
+  c.beginPath();
+  c.moveTo(-13, -3);
+  c.lineTo(13, -3);
+  c.moveTo(-5, -3);
+  c.lineTo(0, 13);
+  c.lineTo(5, -3);
+  c.stroke();
+}
+
+/** Flashlight falloff around 0, 0, built once. It stays visible up to the very end of its range. */
+function lightFill(g, color) {
+  const f = g.createRadialGradient(0, 0, 0, 0, 0, RANGE);
+  f.addColorStop(0, `${color}cc`);
+  f.addColorStop(1, `${color}4d`);
+  return f;
+}
+
 export default {
   id: 'thief',
+  opaque: true,
   name: 'Guard and Thief',
   icon: '🔦',
   rule: 'Steal the art and get out before the flashlight finds you. 4 turns, roles swap.',
@@ -106,6 +195,7 @@ export default {
     let wait;
     let message;
     let over = false;
+    let lights = null; // made on the first draw
     let started = false; // the banner would collide with the countdown digits
     const exitY = (p) => (p ? 0 : H - EXIT);
     const reset = () => {
@@ -206,29 +296,53 @@ export default {
       },
       draw(g) {
         const t = thiefOf(m);
-        box(g, 0, 0, W, H, '#1a1c33', 0);
-        for (let y = 0; y < H; y += 40) for (let x = (y / 40) % 2 ? 40 : 0; x < W; x += 80) box(g, x, y, 40, 40, '#1f2240', 0);
+        layer(g, 'thief|floor', H, (c) => floor(c, W, H), true);
         for (const p of [0, 1]) {
           box(g, W / 2 - 55, exitY(p), 110, EXIT, p === t ? '#2fbf7155' : '#ffffff0a', 4);
           if (p === t) text(g, 'EXIT', W / 2, exitY(p) + EXIT / 2, 16, '#8dffb8', p ? Math.PI : 0);
         }
         // Flashlight cone, cut by walls and smoke.
-        g.fillStyle = meter > 0 ? '#ff6b6b77' : '#fff3a855';
+        lights ||= [lightFill(g, '#fff3a8'), lightFill(g, '#ff6b6b')];
+        g.save();
+        g.translate(guard.x, guard.y);
+        g.fillStyle = lights[meter > 0 ? 1 : 0];
         g.beginPath();
-        g.moveTo(guard.x, guard.y);
+        g.moveTo(0, 0);
         for (let i = 0; i <= 40; i++) {
           const a = guard.a - HALF + (i / 40) * HALF * 2;
           const d = lightReach(guard, a, walls, smokes);
-          g.lineTo(guard.x + Math.cos(a) * d, guard.y + Math.sin(a) * d);
+          g.lineTo(Math.cos(a) * d, Math.sin(a) * d);
         }
         g.fill();
+        g.restore();
+        // Plain rectangles: too many walls for a stamp or a rounded box each.
         for (const [x, y, w, h] of walls) {
-          box(g, x, y, w, h, '#8d93c4', 3);
-          box(g, x + 2, y + 2, w - 4, h - 4, '#565c8f', 2);
+          g.fillStyle = '#4a5080';
+          g.fillRect(x, y, w, h);
+          g.fillStyle = '#aab0dc';
+          g.fillRect(x, y, w, h - 4);
+          g.fillStyle = '#7a81b4';
+          g.fillRect(x + 2, y + 2, w - 4, h - 8);
         }
-        for (const l of loot) {
-          // Vases are worth 1, framed paintings 2, the gem 4.
-          text(g, l.gem ? '💎' : l.value > 1 ? '🖼️' : '🏺', l.x, l.y + 1, l.gem ? 24 : 18, '#fff', t ? Math.PI : 0);
+        // One cache lookup per kind, used at once: there are 33 pieces of loot.
+        for (const kind of ['vase', 'painting', 'gem']) {
+          const size = kind === 'gem' ? 30 : 24;
+          let art = null;
+          for (const l of loot) {
+            if ((l.gem ? 'gem' : l.value > 1 ? 'painting' : 'vase') !== kind) continue;
+            art ||= cached(g, `thief|${kind}`, size, size, (c) => {
+              shadow(c, size / 2, size / 2 + 3, size * 0.38, 0.5);
+              c.scale(size / 30, size / 30);
+              paintLoot(c, kind);
+            });
+            if (t) {
+              g.save();
+              g.translate(l.x, l.y);
+              g.rotate(Math.PI);
+              g.drawImage(art, -size / 2, -size / 2, size, size);
+              g.restore();
+            } else g.drawImage(art, l.x - size / 2, l.y - size / 2, size, size);
+          }
         }
         for (const c of smokes) {
           g.globalAlpha = Math.min(0.85, c.life);
