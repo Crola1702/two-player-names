@@ -1,6 +1,6 @@
 // The github.io origin is shared with other projects: only touch caches with our prefix.
 const PREFIX = 'two-player-names-';
-const CACHE = `${PREFIX}v13`;
+const CACHE = `${PREFIX}v14`;
 const FILES = [
   './', './index.html', './style.css', './manifest.webmanifest',
   './js/main.js', './js/engine.js', './js/games/index.js',
@@ -17,6 +17,7 @@ const FILES = [
   './js/karts/index.js', './js/karts/app.js', './js/karts/bot.js', './js/karts/render.js', './js/karts/sim.js', './js/karts/track.js',
   './js/planes/index.js', './js/planes/app.js', './js/planes/bot.js', './js/planes/render.js', './js/planes/sim.js',
   './js/tanks/index.js', './js/tanks/app.js', './js/tanks/bot.js', './js/tanks/render.js', './js/tanks/sim.js',
+  './js/zombies/index.js', './js/zombies/app.js', './js/zombies/bot.js', './js/zombies/render.js', './js/zombies/sim.js',
   './js/duo.js', './js/net.js', './js/shooter/index.js', './js/shooter/app.js', './js/shooter/style.js', './js/shooter/input.js',
   './js/shooter/render.js', './js/shooter/map.js', './js/shooter/sim.js', './js/shooter/sync.js', './js/shooter/bot.js',
   './js/games/hockey.js', './js/games/snakes.js', './js/games/paint.js', './js/games/connect.js', './js/games/golf.js',
