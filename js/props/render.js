@@ -35,9 +35,8 @@ function merge(THREE, parts) {
 /** The eight toys. All face -z, so that turning one shows. */
 function toys(THREE) {
   const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-  const cyl = (top, bottom, h, n = 8) => new THREE.CylinderGeometry(top, bottom, h, n);
+  const cyl = (top, bottom, h, open = false) => new THREE.CylinderGeometry(top, bottom, h, 8, 1, open);
   const ball = (r) => new THREE.IcosahedronGeometry(r, 0);
-  const ring = (r, tube) => new THREE.TorusGeometry(r, tube, 4, 8);
   const white = 0xfff4dc;
   const dark = 0x2e2433;
   const gold = 0xffc53d;
@@ -46,23 +45,23 @@ function toys(THREE) {
     [[box(0.58, 0.58, 0.58), 0x55b86a, 0, 0.29, 0], [box(0.34, 0.34, 0.02), white, 0, 0.29, -0.3], [box(0.1, 0.24, 0.02), dark, 0, 0.29, -0.315],
       [box(0.34, 0.02, 0.34), gold, 0, 0.59, 0]],
     // Ball
-    [[new THREE.IcosahedronGeometry(0.34, 1), 0xf08a2c, 0, 0.33, 0], [cyl(0.35, 0.35, 0.09, 10), white, 0, 0.33, 0]],
+    [[new THREE.SphereGeometry(0.34, 8, 5), 0xf08a2c, 0, 0.33, 0], [cyl(0.345, 0.345, 0.09, true), white, 0, 0.33, 0]],
     // Teddy
     [[box(0.42, 0.42, 0.3), 0xb9783f, 0, 0.27, 0], [ball(0.24), 0xc98a4e, 0, 0.66, 0], [ball(0.09), 0xa0632f, -0.19, 0.86, 0], [ball(0.09), 0xa0632f, 0.19, 0.86, 0],
-      [box(0.16, 0.11, 0.08), white, 0, 0.6, -0.22], [box(0.05, 0.05, 0.02), dark, -0.09, 0.72, -0.22], [box(0.05, 0.05, 0.02), dark, 0.09, 0.72, -0.22],
+      [box(0.16, 0.11, 0.08), white, 0, 0.6, -0.22], [box(0.24, 0.05, 0.02), dark, 0, 0.72, -0.22],
       [box(0.15, 0.13, 0.26), 0xc98a4e, -0.17, 0.07, -0.16], [box(0.15, 0.13, 0.26), 0xc98a4e, 0.17, 0.07, -0.16]],
     // Drum
-    [[cyl(0.36, 0.36, 0.42, 10), 0x8b5fbf, 0, 0.26, 0], [cyl(0.39, 0.39, 0.07, 10), gold, 0, 0.04, 0], [cyl(0.39, 0.39, 0.07, 10), gold, 0, 0.48, 0],
-      [cyl(0.33, 0.33, 0.02, 10), white, 0, 0.525, 0], [box(0.05, 0.3, 0.02), white, 0, 0.26, -0.37], [cyl(0.02, 0.02, 0.55, 4), 0xb9783f, 0.05, 0.56, 0, 0, 1.4]],
+    [[cyl(0.36, 0.36, 0.42, true), 0x8b5fbf, 0, 0.26, 0], [cyl(0.39, 0.39, 0.07, true), gold, 0, 0.04, 0], [cyl(0.39, 0.39, 0.07, true), gold, 0, 0.49, 0],
+      [new THREE.CircleGeometry(0.39, 8), white, 0, 0.52, 0, -Math.PI / 2], [box(0.05, 0.3, 0.02), white, 0, 0.26, -0.37], [box(0.55, 0.035, 0.035), 0xb9783f, 0.05, 0.57, 0]],
     // Rocket
-    [[cyl(0.2, 0.2, 0.66), 0xe6e9f2, 0, 0.47, 0], [new THREE.ConeGeometry(0.21, 0.35, 8), 0xf08a2c, 0, 0.975, 0], [box(0.58, 0.28, 0.07), 0x2fa59a, 0, 0.14, 0],
-      [box(0.07, 0.28, 0.58), 0x2fa59a, 0, 0.14, 0], [cyl(0.09, 0.09, 0.03), 0x2fa59a, 0, 0.62, -0.2, Math.PI / 2]],
+    [[cyl(0.2, 0.2, 0.66, true), 0xe6e9f2, 0, 0.47, 0], [new THREE.ConeGeometry(0.21, 0.35, 8, 1, true), 0xf08a2c, 0, 0.975, 0], [box(0.58, 0.28, 0.07), 0x2fa59a, 0, 0.14, 0],
+      [box(0.07, 0.28, 0.58), 0x2fa59a, 0, 0.14, 0], [box(0.15, 0.15, 0.03), 0x2fa59a, 0, 0.62, -0.2]],
     // Duck
     [[ball(0.33), 0xffd83a, 0, 0.26, 0.04], [ball(0.19), 0xffe35c, 0, 0.53, -0.14], [box(0.17, 0.07, 0.15), 0xf08a2c, 0, 0.5, -0.33],
-      [box(0.05, 0.05, 0.02), dark, -0.09, 0.59, -0.3], [box(0.05, 0.05, 0.02), dark, 0.09, 0.59, -0.3], [new THREE.ConeGeometry(0.12, 0.24, 6), 0xffd83a, 0, 0.36, 0.33, 0.9]],
+      [box(0.05, 0.05, 0.02), dark, -0.09, 0.59, -0.3], [box(0.05, 0.05, 0.02), dark, 0.09, 0.59, -0.3], [new THREE.ConeGeometry(0.12, 0.24, 6, 1, true), 0xffd83a, 0, 0.36, 0.33, 0.9]],
     // Rings
-    [[cyl(0.34, 0.34, 0.08, 10), 0xb9783f, 0, 0.04, 0], [ring(0.25, 0.09), 0x2fa59a, 0, 0.16, 0, Math.PI / 2], [ring(0.2, 0.085), gold, 0, 0.32, 0, Math.PI / 2],
-      [ring(0.15, 0.08), 0x55b86a, 0, 0.47, 0, Math.PI / 2], [cyl(0.04, 0.04, 0.3, 6), 0xb9783f, 0, 0.6, 0], [ball(0.09), 0x8b5fbf, 0, 0.72, 0]],
+    [[cyl(0.34, 0.34, 0.08, true), 0xb9783f, 0, 0.04, 0], [cyl(0.3, 0.34, 0.16), 0x2fa59a, 0, 0.16, 0], [cyl(0.24, 0.28, 0.15), gold, 0, 0.32, 0],
+      [cyl(0.18, 0.22, 0.14), 0x55b86a, 0, 0.47, 0], [box(0.07, 0.24, 0.07), 0xb9783f, 0, 0.6, 0], [ball(0.09), 0x8b5fbf, 0, 0.72, 0]],
     // Robot
     [[box(0.44, 0.4, 0.3), 0x93a0bf, 0, 0.4, 0], [box(0.32, 0.26, 0.26), 0xb9c4de, 0, 0.76, 0], [box(0.22, 0.07, 0.02), 0x35e0c0, 0, 0.79, -0.14],
       [box(0.13, 0.2, 0.18), dark, -0.12, 0.1, 0], [box(0.13, 0.2, 0.18), dark, 0.12, 0.1, 0], [box(0.09, 0.34, 0.12), 0x6c7794, -0.28, 0.4, 0],
@@ -87,7 +86,7 @@ function roomMesh(THREE, room, material) {
     // High shelves along the side walls, out of reach.
     for (const z of [-3.5, 0, 3.5]) {
       box(0xb9783f, s * (HX - 0.14), 1.9, z, 0.28, 0.07, 2);
-      for (let k = 0; k < 4; k++) box([0x55b86a, 0xf08a2c, 0x8b5fbf, 0xffc53d][(k + (z > 0)) % 4], s * (HX - 0.14), 2.07, z - 0.7 + k * 0.45, 0.22, 0.26, 0.26);
+      for (let k = 0; k < 2; k++) box([0x55b86a, 0xf08a2c, 0x8b5fbf, 0xffc53d][(k + z + 4) & 3], s * (HX - 0.14), 2.07, z - 0.5 + k * 0.8, 0.22, 0.26, 0.5);
     }
     // Windows.
     for (const x of [-4.5, 4.5]) {
@@ -160,7 +159,7 @@ export function createView(THREE, { mine, calm, room }) {
     return mesh;
   };
   const kinds = toys(THREE).map((g) => instanced(g, lit, CAPACITY));
-  const shadows = instanced(new THREE.CircleGeometry(1, 10).rotateX(-Math.PI / 2),
+  const shadows = instanced(new THREE.CircleGeometry(1, 7).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false }), CAPACITY + 1);
   const used = new Int32Array(KINDS.length);
   let floorCount = 0;
@@ -182,7 +181,7 @@ export function createView(THREE, { mine, calm, room }) {
   // The seeker as the hider sees them: a little shop clerk with a number.
   const clerk = new THREE.Mesh(merge(THREE, [
     [new THREE.CylinderGeometry(0.2, 0.3, 0.9, 8), COLORS[1 - mine], 0, 0.55, 0],
-    [new THREE.IcosahedronGeometry(0.24, 1), 0xf0c49a, 0, 1.25, 0],
+    [new THREE.SphereGeometry(0.24, 8, 6), 0xf0c49a, 0, 1.25, 0],
     [1 - mine ? new THREE.BoxGeometry(0.44, 0.2, 0.44) : new THREE.CylinderGeometry(0.25, 0.25, 0.2, 10), COLORS[1 - mine], 0, 1.52, 0],
     [new THREE.BoxGeometry(0.1, 0.1, 0.5), 0x2e2433, 0.3, 0.8, -0.2],
     [new THREE.BoxGeometry(0.06, 0.06, 0.02), 0x2e2433, -0.08, 1.28, -0.23],
@@ -208,7 +207,8 @@ export function createView(THREE, { mine, calm, room }) {
     [new THREE.BoxGeometry(0.05, 0.14, 0.07), 0x2e2433, 0, -0.1, 0.08],
     [new THREE.CylinderGeometry(0.05, 0.03, 0.09, 8), 0x2fa59a, 0, 0.01, -0.19, Math.PI / 2],
   ]), lit);
-  tagger.position.set(0.22, -0.18, -0.45);
+  tagger.position.set(0.17, -0.15, -0.45);
+  tagger.scale.setScalar(0.65);
   camera.add(tagger);
 
   const PUFF = 24;

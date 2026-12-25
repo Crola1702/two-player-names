@@ -53,22 +53,27 @@ export function createBot(side, random) {
   /** Stick towards (tx, tz) over the floor grid, for a body looking at `look`. */
   function walk(p, tx, tz, look, push = 1) {
     const start = cell(p.x, p.z);
-    const end = cell(tx, tz);
     from.fill(-1);
-    from[end] = end;
-    open[0] = end;
-    // Breadth first from the goal, so that from[] points one step closer to it.
-    for (let head = 0, tail = 1; head < tail && from[start] < 0; head++) {
+    from[start] = start;
+    open[0] = start;
+    // Breadth first from here. The goal may be a toy or a shelf: head for the reachable cell nearest it.
+    let end = start;
+    let gap = Math.hypot(cx(start) - tx, cz(start) - tz);
+    for (let head = 0, tail = 1; head < tail; head++) {
       const c = open[head];
       const x = c % NX;
+      const g = Math.hypot(cx(c) - tx, cz(c) - tz);
+      if (g < gap) { gap = g; end = c; }
       for (const d of [x > 0 ? c - 1 : -1, x < NX - 1 ? c + 1 : -1, c - NX, c + NX]) {
-        if (d < 0 || d >= NX * NZ || from[d] >= 0 || (!floor[d] && d !== start)) continue;
+        if (d < 0 || d >= NX * NZ || from[d] >= 0 || !floor[d]) continue;
         from[d] = c;
         open[tail++] = d;
       }
     }
-    const next = from[start];
-    const near = next < 0 || next === end || start === end;
+    let next = end;
+    while (next !== start && from[next] !== start) next = from[next];
+    // There, or as near as the grid gets: step straight at it.
+    const near = next === end && gap < 0.8;
     const dx = (near ? tx : cx(next)) - p.x;
     const dz = (near ? tz : cz(next)) - p.z;
     const m = Math.hypot(dx, dz);

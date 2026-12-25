@@ -22,9 +22,9 @@ export const HIDE_SPEED = 2.6;
 export const BODY = 0.3; // radius of the seeker
 export const STEP = 20; // positions on the wire: 1/STEP metres
 export const TURNS = 64; // yaw on the wire
-export const FIRST_WHISTLE = 8 * 60;
+export const FIRST_WHISTLE = 10 * 60;
 export const MISS_COOL = 45;
-export const WRONG_STUN = 150, WRONG_COOL = 240;
+export const WRONG_STUN = 180, WRONG_COOL = 270;
 export const DECOY_STUN = 240, DECOY_COOL = 300;
 export const DOOR = { x: 0, z: HZ - 0.6 };
 // shortcut: fixed for a same room network; measure the round trip if it is ever played further apart.
@@ -305,7 +305,7 @@ function whistle(state, seeker, side) {
   const bearing = Math.atan2(seeker.x - from.x, seeker.z - from.z) + (state.random() - 0.5) * 0.7;
   const s = ((Math.round(bearing / (Math.PI / 4)) % 8) + 8) % 8;
   state.heard = { s, x: seeker.x, z: seeker.z, n: (state.heard?.n || 0) + 1 };
-  state.next = Math.round((10 + state.random() * 3) * 60);
+  state.next = Math.round((11 + state.random() * 3) * 60);
   state.events.push({ k: 'whistle', s, for: side });
   state.events.push({ k: 'whistled', d: fake ? 1 : 0, for: 1 - side });
 }
