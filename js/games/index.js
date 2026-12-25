@@ -35,17 +35,19 @@ import birds from './birds.js';
 import sumo from './sumo.js';
 import bowling from './bowling.js';
 import tower from './tower.js';
+import seabattle from './seabattle.js';
+import liarsdice from './liarsdice.js';
 import drawguess from './drawguess.js';
 import blockrush from './blockrush.js';
 import bunker from '../shooter/index.js';
 
 export const GAMES = [survival, bomb, matching, tictactoe, assault, music, mafia, maze, crossy, hammer, whirlwind, mommy, meteor, duel, ship, carrom,
   hockey, snakes, paint, connect, golf,
-  thief, knifefight, siege, spikes, barrier, checkers, dots, potato, knives, longgolf, throwGame, cannon, birds, bunker, sumo, bowling, tower, drawguess, blockrush];
+  thief, knifefight, siege, spikes, barrier, checkers, dots, potato, knives, longgolf, throwGame, cannon, birds, bunker, sumo, bowling, tower, drawguess, blockrush, seabattle, liarsdice];
 
 /** Menu sections. To add a game: import it, add it to GAMES and put its id in one group. */
 export const GROUPS = [
-  { title: 'Two phones', note: 'One phone each, on the same wifi or hotspot', online: true, ids: ['bunker', 'drawguess', 'blockrush'] },
+  { title: 'Two phones', note: 'One phone each, on the same wifi or hotspot', online: true, ids: ['bunker', 'seabattle', 'liarsdice', 'drawguess', 'blockrush'] },
   { title: 'One phone: 3D', ids: ['sumo', 'bowling', 'tower'] },
   { title: 'One phone: action', ids: ['survival', 'bomb', 'assault', 'mafia', 'meteor', 'ship', 'hockey', 'snakes', 'paint', 'whirlwind',
     'thief', 'knifefight', 'siege', 'spikes', 'cannon'] },
