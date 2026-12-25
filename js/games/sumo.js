@@ -1,5 +1,5 @@
 import { avatar, COLORS, NAMES, text, W, winnerOf } from '../engine.js';
-import { createView, mat } from './three-view.js';
+import { blob, createView, mat } from './three-view.js';
 
 export const R = 5; // platform radius
 export const INNER = 3.1; // the part that never breaks off, it only shrinks
@@ -146,6 +146,15 @@ const shuffle = (a) => {
   return a;
 };
 
+/** Multiplies the material colour by light(height) at each vertex. */
+function shade(THREE, geo, light) {
+  const { position } = geo.attributes;
+  const color = new Float32Array(position.count * 3);
+  for (let i = 0; i < position.count; i++) color.fill(light(position.getY(i)), i * 3, i * 3 + 3);
+  geo.setAttribute('color', new THREE.BufferAttribute(color, 3));
+  return geo;
+}
+
 function scene3d(get) {
   return createView((THREE, scene, camera) => {
     // A level ring that never moves, so the lean of the platform can be read against it.
@@ -161,14 +170,15 @@ function scene3d(get) {
       shape.absarc(0, 0, inner, from + length, from, true);
       const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.55, bevelEnabled: false, curveSegments: 6 });
       geo.rotateX(Math.PI / 2); // shape x, y become world x, z and the depth points down
-      return new THREE.Mesh(geo, mat(THREE, color));
+      return new THREE.Mesh(shade(THREE, geo, (y) => (y < -0.3 ? 0.3 : 1)), mat(THREE, color, { vertexColors: true }));
     };
     const pieces = Array.from({ length: 8 }, (_, i) => {
       const m = slab(INNER, R, i * (Math.PI / 4), Math.PI / 4, i % 2 ? '#57c7a2' : '#f2b95c');
       world.add(m);
       return m;
     });
-    const core = new THREE.Mesh(new THREE.CylinderGeometry(INNER, INNER * 0.9, 0.54, 32), mat(THREE, '#8f9be8'));
+    const coreGeo = shade(THREE, new THREE.CylinderGeometry(INNER, INNER * 0.9, 0.54, 32), (y) => (y < 0 ? 0.3 : 1));
+    const core = new THREE.Mesh(coreGeo, mat(THREE, '#8f9be8', { vertexColors: true }));
     core.position.y = -0.28;
     world.add(core);
     const bumps = BUMPS.map((b) => {
@@ -176,8 +186,13 @@ function scene3d(get) {
         const d = (i / 6) * b.s;
         return new THREE.Vector2(d, b.h * (1 - (d / b.s) ** 2) ** 2 + 0.01);
       }).reverse();
-      const m = new THREE.Mesh(new THREE.LatheGeometry(points, 16), mat(THREE, '#6f63d9'));
+      // Dark foot and bright crown, with a shade around the base: a mound, not a hole.
+      const geo = shade(THREE, new THREE.LatheGeometry(points, 16), (y) => 0.65 + (0.9 * y) / b.h);
+      const m = new THREE.Mesh(geo, mat(THREE, '#6f63d9', { vertexColors: true }));
       m.position.set(b.x, 0, b.z);
+      const foot = blob(THREE, b.s * 1.2, 0.45);
+      foot.position.y = 0.004;
+      m.add(foot);
       world.add(m);
       return m;
     });
@@ -197,8 +212,7 @@ function scene3d(get) {
       return g;
     });
     const shadows = balls.map(() => {
-      const m = new THREE.Mesh(new THREE.CircleGeometry(BALL * 0.9, 16), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.25, depthWrite: false }));
-      m.rotation.x = -Math.PI / 2;
+      const m = blob(THREE, BALL * 1.15, 0.5);
       world.add(m);
       return m;
     });
@@ -207,6 +221,7 @@ function scene3d(get) {
     const spin = new THREE.Quaternion();
     let lastT = 0;
     camera.userData.balls = balls;
+    camera.fov = 44; // the view applies it with its first size
     return (H) => {
       const { s } = get();
       const dt = Math.max(0, s.t - lastT);
@@ -234,8 +249,8 @@ function scene3d(get) {
       // Seen from the side of the phone, so both players get the same (mirrored) view.
       const aspect = W / H;
       const dist = Math.max((R + 1) / Math.tan((22 * Math.PI) / 180) / Math.max(aspect, 0.2) * 0.9, 17);
-      camera.fov = 44;
-      camera.updateProjectionMatrix();
+      scene.fog.near = dist + 2; // fallen pieces and balls fade into the depth
+      scene.fog.far = dist + 14;
       camera.up.set(0, 0, -1);
       camera.position.set(Math.sin(0.55) * dist, Math.cos(0.55) * dist, 0);
       camera.lookAt(0, -0.4, 0);
@@ -267,6 +282,7 @@ export default {
     const reset = () => { s = createSumo(shuffle([0, 1, 2, 3])); message = ''; };
     reset();
     const view = scene3d(() => ({ s }));
+    const gone = [false, false]; // for drawing only
     return {
       press(p, id) {
         if (id === 'dash' && view.ready && wait <= 0 && dash(s.balls[p], api.stick(p))) api.sfx('shot');
@@ -300,6 +316,10 @@ export default {
         if (!view.draw(g, H)) return;
         for (const p of [0, 1]) {
           const b = s.balls[p];
+          const fell = b.out && !gone[p];
+          gone[p] = b.out;
+          // A ring takes no random numbers, so it leaves the game's sequence alone.
+          if (fell) api.burst(...view.project(view.camera.userData.balls[p], H), COLORS[p], 1, 'ring');
           if (b.out) continue;
           const [x, y] = view.project(view.camera.userData.balls[p], H, 1.5);
           avatar(g, x, y, 9, p);
