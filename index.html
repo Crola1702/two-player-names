@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Two Player Games</title>
+  <meta name="theme-color" content="#0b0c1a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="2P Games">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="menu">
+    <header>
+      <h1>TWO PLAYER GAMES</h1>
+      <div class="score" aria-label="Total score">
+        <span class="c1">● BLUE <b id="s1">0</b></span>
+        <span class="c2"><b id="s2">0</b> RED ■</span>
+      </div>
+    </header>
+    <nav id="grid" aria-label="Games"></nav>
+    <footer>
+      <button id="reset">Reset score</button>
+      <button id="mute" aria-label="Mute sound" aria-pressed="false">🔊</button>
+      <button id="install" hidden>Install app</button>
+      <p id="ios-hint" hidden>To install: tap Share, then "Add to Home Screen".</p>
+    </footer>
+  </main>
+  <div id="play" hidden></div>
+  <div id="overlay" hidden></div>
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
