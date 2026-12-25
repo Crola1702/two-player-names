@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { expect, makeQR, pack, parseMessage, unpack } from '../js/net.js';
+import { expect, makeQR, networks, pack, parseMessage, unpack } from '../js/net.js';
 
 globalThis.self = globalThis; // jsQR is a UMD script that registers itself on `self`
 await import('../js/vendor/jsQR.js');
@@ -24,6 +24,11 @@ test('SDP survives packing, and useless candidates are dropped', () => {
   assert.deepEqual([...got.sdp.matchAll(/a=candidate:\d+ 1 udp \d+ (\S+) (\d+)/g)].map((m) => m[1]), ['192.168.1.7', MDNS, '2001:db8::1']);
   assert.match(unpack(pack(sdp([candidate('10.1.1.1')]), { ...meta, type: 'answer' })).sdp, /a=setup:active/);
   assert.throws(() => pack(sdp([candidate('127.0.0.1')]), meta), /no-network/);
+});
+
+test('a code is summed up by network, without full addresses', () => {
+  assert.equal(networks(pack(sdp([candidate('192.168.1.7'), candidate('192.168.1.7', 6000), candidate(MDNS), candidate('2001:db8::1')]), meta)),
+    '192.168.1.x, hidden address, IPv6');
 });
 
 test('malicious or damaged codes never reach the SDP', () => {

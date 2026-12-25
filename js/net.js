@@ -79,6 +79,13 @@ export function expect(code, { type, app, version }) {
   return got;
 }
 
+/** Which networks a valid code offers, without full addresses: tells different wifis from blocked ones. */
+export function networks(code) {
+  const kinds = code.split('|')[7].split(',').map((c) => c.split('~')[0])
+    .map((h) => (RE.v4.test(h) ? h.replace(/\d+$/, 'x') : RE.v6.test(h) ? 'IPv6' : 'hidden address'));
+  return [...new Set(kinds)].join(', ');
+}
+
 export function parseMessage(data) {
   if (typeof data !== 'string' || data.length > MAX_MESSAGE) return null;
   try {
@@ -136,6 +143,7 @@ function createLink(role) {
   const link = {
     role,
     pc,
+    heard: false, // whether any packet from the other phone arrived while connecting
     send(msg, droppable = false) { if (!closed) raw(droppable ? fast : reliable, JSON.stringify(msg)); },
     on(type, fn) {
       handlers[type].push(fn);
@@ -156,12 +164,17 @@ function createLink(role) {
     },
     open(timeout) {
       return new Promise((resolve, reject) => {
-        const fail = () => { clearTimeout(limit); reject(new Error('connect')); };
+        const listen = setInterval(async () => {
+          const stats = await pc.getStats().catch(() => []);
+          stats.forEach((s) => { if (s.type === 'candidate-pair' && (s.requestsReceived || s.responsesReceived)) link.heard = true; });
+        }, 1000);
+        const fail = () => { clearTimeout(limit); clearInterval(listen); reject(new Error('connect')); };
         const limit = setTimeout(fail, timeout);
         handlers.close.push(fail);
         const check = () => {
           if (reliable.readyState !== 'open' || fast.readyState !== 'open') return;
           clearTimeout(limit);
+          clearInterval(listen);
           seen = performance.now();
           // A hidden phone stops pinging, so the other side gives up instead of waiting forever.
           timer = setInterval(() => {
@@ -190,6 +203,7 @@ export async function host({ app, version }) {
   link.code = pack(link.pc.localDescription.sdp, { type: 'offer', app, version });
   link.connect = async (reply) => {
     const { sdp, type } = expect(reply, { type: 'answer', app, version });
+    link.remote = reply;
     await link.pc.setRemoteDescription({ type, sdp });
     return link.open(15000);
   };
@@ -200,6 +214,7 @@ export async function host({ app, version }) {
 export async function guest({ app, version }, offer) {
   const { sdp, type } = expect(offer, { type: 'offer', app, version });
   const link = createLink('guest');
+  link.remote = offer;
   await link.pc.setRemoteDescription({ type, sdp });
   await link.pc.setLocalDescription(await link.pc.createAnswer());
   await gathered(link.pc);
@@ -343,11 +358,14 @@ export function pair(root, { app, version, title = 'Two phones', signal }) {
     };
 
     const failed = (error) => {
+      const details = error?.message === 'connect' && link?.remote
+        ? `<p>This phone: ${networks(link.code)}<br>Other phone: ${networks(link.remote)}<br>Heard from it: ${link.heard ? 'yes' : 'no'}</p>` : '';
       reset();
       const reason = ERRORS[error?.message] || ERRORS.connect;
       show(`<h2>Not connected</h2><p>${reason}</p><ul><li>The phones are on different wifi networks (or one is on mobile data).</li>
         <li>Guest, hotel or office wifi often blocks phones from seeing each other: use a hotspot.</li>
-        <li>A VPN or private relay is on: turn it off.</li></ul>`,
+        <li>A VPN or private relay is on: turn it off.</li>
+        <li>Camera access was denied: allow it on both phones.</li></ul>${details}`,
       [['Try again', choose, true], ['Cancel', abort]]);
     };
 
