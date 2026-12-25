@@ -1,4 +1,4 @@
-import { avatar, box, COLORS, NAMES, text, W, winnerOf } from '../engine.js';
+import { avatar, box, COLORS, NAMES, stamp, text, W, winnerOf } from '../engine.js';
 
 export const N = 7;
 export const WALLS = 6;
@@ -94,6 +94,24 @@ export function autoAction(s) {
 
 let opener = Math.random() < 0.5 ? 0 : 1;
 
+const HOP = 0.18; // seconds
+/** Stone tiles with the two goal rows. Opaque: it is blitted without blending. */
+const stones = (c) => (k) => {
+  k.fillStyle = '#0d0e22';
+  k.fillRect(0, 0, N * c + 10, N * c + 10);
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const [light, face] = y === 0 ? ['#3a6a9e', '#1d4573'] : y === N - 1 ? ['#96475a', '#6d2a3c'] : ['#454b85', '#2a2f5e'];
+      const px = 5 + x * c + 3;
+      const py = 5 + y * c + 3;
+      box(k, px, py, c - 6, c - 6, light, 7);
+      box(k, px, py + 2, c - 6, c - 8, face, 6);
+      k.fillStyle = '#ffffff12';
+      for (let i = 0; i < 3; i++) k.fillRect(px + 5 + ((x * 13 + y * 7 + i * 17) % (c - 18)), py + 7 + ((x * 5 + y * 11 + i * 9) % (c - 18)), 3, 2);
+    }
+  }
+};
+
 export default {
   id: 'barrier',
   name: 'Barrier',
@@ -118,11 +136,15 @@ export default {
     let ghost = null; // wall preview while building
     let drag = null;
     let clock = TURN;
+    const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    let now = 0; // for drawing only
+    let hop = null; // the last step, to draw the pawn on its way
     const by = y0 + N * c + 8; // button row, in the mover's own view
     const buttons = () => (ghost
       ? [['rotate', W / 2 - 164, 104, '⟳ ROTATE'], ['place', W / 2 - 52, 104, 'PLACE'], ['back', W / 2 + 60, 104, 'BACK']]
       : [['wall', W / 2 - 80, 160, `🧱 WALL (${s.left[s.turn]})`]]);
     function act(a) {
+      if (a.to) hop = { p: s.turn, from: [...s.pawns[s.turn]], start: now };
       play(s, a);
       ghost = null;
       drag = null;
@@ -165,16 +187,17 @@ export default {
       move({ x, y, id }) { if (ghost && id === drag) aim(x, y); },
       up({ id }) { if (id === drag) drag = null; },
       update(dt) {
+        now += dt;
         clock -= dt;
         if (clock <= 0) act(autoAction(s));
         const left = Math.ceil((CAP - s.plies) / 2);
         for (const p of [0, 1]) api.status(p, `walls ${s.left[p]} · ${s.turn === p ? `YOUR TURN ${Math.ceil(clock)}s` : 'wait'}${left <= 8 ? ` · last ${left} turns` : ''}`);
       },
       draw(g) {
-        box(g, x0 - 5, y0 - 5, N * c + 10, N * c + 10, '#0d0e22', 10);
-        for (let y = 0; y < N; y++) {
-          for (let x = 0; x < N; x++) box(g, x0 + x * c + 3, y0 + y * c + 3, c - 6, c - 6, y === 0 ? '#1d4573' : y === N - 1 ? '#6d2a3c' : '#2a2f5e', 7);
-        }
+        // The art maps 1:1 onto the screen, where filtering shows nothing and costs a lot.
+        g.imageSmoothingEnabled = false;
+        stamp(g, 'barrier-board', W / 2, y0 + (N * c) / 2, N * c + 10, N * c + 10, stones(c), 0, true);
+        g.imageSmoothingEnabled = true;
         if (!ghost) {
           for (const [x, y] of pawnMoves(s)) {
             g.strokeStyle = COLORS[s.turn];
@@ -187,15 +210,29 @@ export default {
         const wall = (w, color) => {
           const x = x0 + (w.x + 1) * c;
           const y = y0 + (w.y + 1) * c;
-          if (w.o === 'h') box(g, x - c + 3, y - 4, c * 2 - 6, 8, color, 4);
-          else box(g, x - 4, y - c + 3, 8, c * 2 - 6, color, 4);
+          const flat = w.o === 'h';
+          const rect = flat ? [x - c + 3, y - 4, c * 2 - 6, 8] : [x - 4, y - c + 3, 8, c * 2 - 6];
+          if (w.p !== undefined) box(g, rect[0], rect[1] + 3, rect[2], rect[3], '#000a', 4);
+          box(g, ...rect, color, 4);
+          // A lit upper edge, so the wall stands above the floor.
+          if (w.p !== undefined) box(g, rect[0] + 2, rect[1] + 1, rect[2] - 4, 2, '#ffffff55', 1);
           // Owner mark: a dot for blue, a square for red.
           if (w.p !== undefined) box(g, x - 3, y - 3, 6, 6, '#fff', w.p ? 0 : 3);
         };
         for (const w of s.walls) wall(w, COLORS[w.p]);
         const error = ghost && wallError(s, ghost);
         if (ghost) wall(ghost, error ? '#888c' : '#ffe36b');
-        for (const p of [0, 1]) avatar(g, x0 + (s.pawns[p][0] + 0.5) * c, y0 + (s.pawns[p][1] + 0.5) * c, c * 0.33, p);
+        for (const p of [0, 1]) {
+          let [x, y] = s.pawns[p];
+          let lift = 0;
+          const t = hop?.p === p && !still ? (now - hop.start) / HOP : 1;
+          if (t < 1) {
+            x += (hop.from[0] - x) * (1 - t);
+            y += (hop.from[1] - y) * (1 - t);
+            lift = Math.sin(t * Math.PI) * 8;
+          }
+          avatar(g, x0 + (x + 0.5) * c, y0 + (y + 0.5) * c - (p ? -lift : lift), c * 0.33, p, { lift });
+        }
         for (const p of [0, 1]) {
           g.save();
           if (p) {
