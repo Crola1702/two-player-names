@@ -22,7 +22,7 @@ test('the games keep their names and order', () => {
     'Mommy Attack', 'Meteor Fall', 'Duel', 'Ship Battle', 'Carrom', 'Air Hockey', 'Light Snakes', 'Paint War', 'Connect Four', 'Mini Golf',
     'Guard and Thief', 'Knife Fight', 'Fatal Siege', 'Spike Attacks',
     'Barrier', 'Checkers', 'Dots and Boxes', 'Hot Potato', 'Knife Thrower', 'Golf', 'Throw', 'Cannon Duel', 'Happy Birds', 'Bunker 1v1',
-    'Ball Sumo', 'Bowling', 'Block Tower', 'Draw & Guess', 'Block Rush', 'Sea Battle', 'Liar\'s Dice', 'Lantern Deep', 'Kart Sprint', 'Island Aces', 'Iron Yard', 'Night Shift', 'Balcony Watch', 'Tick Talk', 'Glyph Duel', 'Toybox Hideout']);
+    'Ball Sumo', 'Bowling', 'Block Tower', 'Draw & Guess', 'Block Rush', 'Sea Battle', 'Liar\'s Dice', 'Lantern Deep', 'Kart Sprint', 'Island Aces', 'Iron Yard', 'Night Shift', 'Balcony Watch', 'Tick Talk', 'Glyph Duel', 'Toybox Hideout', 'Hedge Hunt']);
 });
 
 test('every game is in exactly one menu group', () => {

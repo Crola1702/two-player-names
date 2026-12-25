@@ -7,8 +7,7 @@ export default {
   control: 'Two phones on the same wifi or hotspot, paired by QR code. Or practise alone against a bot.',
   help: [
     'Two phones: one taps "Create match", the other "Join match", then scan each other\'s codes. Same wifi or hotspot.',
-    'One match is two halves of up to 100 seconds. One of you explores, the other is the beast, then you swap. Play in landscape.',
-    'Both: your left thumb moves, drag on the right to look around. The map shows you, the relics and the gate, never the other player.',
+    'Two halves of up to 100 seconds: one explores, one is the beast, then swap. Left thumb moves, drag on the right to look. The map never shows the other player.',
     'Explorer: stand by each of the 4 relics for a moment, then leave by the gate at the top. RUN while you have breath. 2 FLARES daze the beast if it is near and in sight.',
     'Your heart beats faster as the beast gets closer. Running and taking relics makes noise it can hear.',
     'Beast: faster in straight lines, slower to turn. Follow the glowing footprints and the noises. ROOTS block the passage ahead for a few seconds.',
