@@ -6,6 +6,8 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /**
  * spec: { stick: true, look: false, buttons: [{ id, label, keys: ['Space'] }] }. Button i is bit i.
  * The stick floats under any finger on the left part; with `look`, dragging anywhere else turns.
+ * Optional for `look`: sens (radians per pixel), yaw (limit to each side), pitch ([min, max]).
+ * The spec is read as the fingers move, so a game may change stick and sens during a round.
  */
 export function createInput(el, spec, rotated) {
   const abort = new AbortController();
@@ -90,8 +92,12 @@ export function createInput(el, spec, rotated) {
       move = m < 0.12 ? { x: 0, y: 0 } : { x, y: -y };
       stick.firstChild.style.transform = `translate(${x * 34}px, ${y * 34}px)`;
     } else if (spec.look) {
-      look.yaw -= (p.x - f.x) * 0.0055;
-      look.pitch = clamp(look.pitch - (p.y - f.y) * 0.0055, -1.4, 1.4);
+      // Limited here, so dragging back from a limit answers at once.
+      const sens = spec.sens ?? 0.0055;
+      const side = spec.yaw ?? Infinity;
+      const [low, high] = spec.pitch ?? [-1.4, 1.4];
+      look.yaw = clamp(look.yaw - (p.x - f.x) * sens, -side, side);
+      look.pitch = clamp(look.pitch - (p.y - f.y) * sens, low, high);
     }
     f.x = p.x;
     f.y = p.y;
