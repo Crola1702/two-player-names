@@ -11,6 +11,10 @@
 //   api.end(w, text) winner 0, 1 or -1 for a draw; if both phones decide at once, the host's word counts
 //   message(m)       from the other phone: untrusted, check every field and never insert it as HTML
 //   freeze(on)       the other phone is silent (true) or back (false): stop clocks meanwhile
+//   menu(open)       optional: the match menu was opened or closed
+//
+//   Also optional: coop (winner 1 = the team won, 0 = it lost) and connect (in place of pair(); a link
+//   with `solo` set is practice on one phone). duo3d.js builds on this for real-time 3D.
 import { sfx, swallowClick, unlockAudio } from './engine.js';
 import { pair } from './net.js';
 
@@ -61,11 +65,11 @@ export function validOver(m, round) {
   return m.n === round && [-1, 0, 1].includes(m.w) && typeof m.d === 'string' && m.d.length <= 120 ? { winner: m.w, detail: m.d } : null;
 }
 
-export function twoPhoneGame(def, { version, css = '', create }) {
-  return { ...def, launch: (root, options) => launch(root, options, def, { version, css, create }) };
+export function twoPhoneGame(def, game) {
+  return { ...def, launch: (root, options) => launch(root, options, def, game) };
 }
 
-function launch(root, { onExit, onHelp }, def, { version, css, create }) {
+function launch(root, { onExit, onHelp }, def, { version, css = '', create, coop, connect: open = pair }) {
   const style = document.createElement('style');
   style.textContent = CSS + css;
   document.head.append(style);
@@ -116,7 +120,7 @@ function launch(root, { onExit, onHelp }, def, { version, css, create }) {
     endRound();
     root.textContent = '';
     panel = null;
-    link = await pair(root, { app: def.id, version, title: def.name, signal: lifetime.signal });
+    link = await open(root, { app: def.id, version, title: def.name, signal: lifetime.signal });
     if (lifetime.signal.aborted) return link?.close();
     if (!link) return exit();
     mine = link.role === 'host' ? 0 : 1;
@@ -174,8 +178,10 @@ function launch(root, { onExit, onHelp }, def, { version, css, create }) {
     showResult();
   }
   function showResult() {
-    show(result.winner < 0 ? 'DRAW!' : result.winner === mine ? 'YOU WIN!' : 'YOU LOSE',
-      [result.detail, `Matches won: you ${wins[mine]}, rival ${wins[1 - mine]}`,
+    const title = result.winner < 0 ? 'DRAW!'
+      : coop ? (result.winner ? 'YOU MADE IT!' : 'MISSION FAILED') : result.winner === mine ? 'YOU WIN!' : 'YOU LOSE';
+    show(title,
+      [result.detail, coop ? '' : `Matches won: you ${wins[mine]}, rival ${wins[1 - mine]}`,
         wants[0] ? 'Waiting for your rival...' : wants[1] ? 'Your rival wants a rematch.' : ''],
       [['Rematch', rematch, true], ['Menu', exit]]);
   }
@@ -209,8 +215,9 @@ function launch(root, { onExit, onHelp }, def, { version, css, create }) {
   function toggleMenu() {
     if (!game || result) return;
     menu = !menu;
+    game.menu?.(menu);
     if (!menu) return hide();
-    show('Match menu', ['The match keeps going while this is open.'],
+    show('Match menu', [link.solo ? 'Paused.' : 'The match keeps going while this is open.'],
       [['Resume', () => toggleMenu(), true], ['How to play', onHelp], ['Leave match', exit]]);
   }
 
