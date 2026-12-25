@@ -1,9 +1,86 @@
-import { box, clamp, COLORS, disc, dist, text, winnerOf } from '../engine.js';
+import { backdrop, box, clamp, COLORS, disc, dist, layer, shadow, stamp, winnerOf } from '../engine.js';
+
+const WAVES = 20;
+
+/** Deep water with shallows, foam and the islands themselves. Isles stop at their exact radius. */
+function sea(c, w, h, isles) {
+  backdrop(c, w, h, '#0e3654', '#0e3654', () => {
+    const deep = c.createLinearGradient(0, 0, 0, h);
+    for (const [at, color] of [[0, '#0e3654'], [0.5, '#17557f'], [1, '#0e3654']]) deep.addColorStop(at, color);
+    c.fillStyle = deep;
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = '#ffffff12';
+    for (let i = 0; i < 60; i++) c.fillRect((i * 137) % w, (i * 89) % h, 8, 1.5);
+    isles.forEach(({ x, y, r }, i) => {
+      disc(c, x, y, r + 9, '#3a86b866');
+      c.strokeStyle = '#ffffff66';
+      c.lineWidth = 2;
+      c.setLineDash([7, 5]);
+      c.beginPath();
+      c.arc(x, y, r + 3, 0, 7);
+      c.stroke();
+      c.setLineDash([]);
+      disc(c, x, y, r, '#a98f55');
+      disc(c, x, y - 1.5, r - 1.5, '#d9c07a');
+      disc(c, x, y, r * 0.62, '#2f7d45');
+      disc(c, x - 2, y - 2, r * 0.4, '#3f9b54');
+      if (i % 2) rock(c, x, y);
+      else palm(c, x, y);
+    });
+  });
+}
+
+function palm(c, x, y) {
+  c.fillStyle = '#1f5c33';
+  for (let i = 0; i < 5; i++) {
+    c.beginPath();
+    c.ellipse(x + Math.cos(i * 1.26) * 8, y + Math.sin(i * 1.26) * 8, 10, 3.5, i * 1.26, 0, 7);
+    c.fill();
+  }
+  disc(c, x, y, 3.5, '#7a5433');
+}
+
+function rock(c, x, y) {
+  disc(c, x + 2, y + 3, 9, '#0005');
+  disc(c, x, y, 9, '#777f8c');
+  disc(c, x - 2, y - 2, 5, '#a3abb8');
+}
+
+/** Hull pointing right, centred in a 48x34 box. The sail is the team's shape. */
+function paintShip(c, p) {
+  c.translate(24, 17);
+  const hull = (s) => {
+    c.beginPath();
+    c.moveTo(22 * s, 0);
+    c.quadraticCurveTo(8 * s, -13 * s, -18 * s, -10 * s);
+    c.lineTo(-18 * s, 10 * s);
+    c.quadraticCurveTo(8 * s, 13 * s, 22 * s, 0);
+  };
+  hull(1);
+  c.fillStyle = '#5a3620';
+  c.fill();
+  c.strokeStyle = '#2e1a0e';
+  c.lineWidth = 1.5;
+  c.stroke();
+  hull(0.76);
+  c.fillStyle = '#b9854f';
+  c.fill();
+  c.lineWidth = 2;
+  c.strokeStyle = '#fff';
+  c.fillStyle = COLORS[p];
+  c.beginPath();
+  if (p) c.roundRect(-8, -11, 13, 22, 3);
+  else c.arc(-1, 0, 10, 0, 7);
+  c.fill();
+  c.stroke();
+  disc(c, -1, 0, 3, '#fff');
+}
 
 export default {
   id: 'ship',
   name: 'Ship Battle',
   icon: '⛵',
+  opaque: true,
   rule: 'Sink the other ship. Cannons fire from both sides. 75s limit.',
   control: 'Point the joystick where you want to sail. 💣 fires broadsides.',
   help: [
@@ -21,6 +98,7 @@ export default {
       (x === W / 2 ? [{ x, y, r }] : [{ x, y, r }, { x: W - x, y: H - y, r }]));
     let balls = [];
     let time = 0;
+    let splashes = []; // visual only: balls that fell into the water
     function fire(p) {
       const s = ships[p];
       if (s.cool > 0) return;
@@ -71,48 +149,60 @@ export default {
             api.burst(b.x, b.y, '#ff8a1f', 14);
             api.shake(5);
             api.sfx('hit');
-          }
+          } else if (b.life <= 0) splashes.push({ x: b.x, y: b.y, at: time });
         }
+        splashes = splashes.filter((s) => time - s.at < 0.3);
         balls = balls.filter((b) => b.life > 0);
         const [a, b] = ships;
         if (a.hp <= 0 || b.hp <= 0 || time >= 75) api.end(winnerOf(a.hp, b.hp), time >= 75 ? 'Time! Strongest hull wins' : 'Sunk!');
         ships.forEach((s, p) => api.status(p, `Hull ${Math.max(0, Math.round((s.hp / 6) * 100))}% · ${Math.max(0, Math.ceil(75 - time))}s`));
       },
       draw(g) {
-        box(g, 0, 0, W, H, '#12466b', 0);
-        g.strokeStyle = '#ffffff1c';
+        layer(g, 'ship|sea', H, (c) => sea(c, W, H, isles), true);
+        g.strokeStyle = '#ffffff30';
         g.lineWidth = 2;
-        for (let y = 20; y < H; y += 46) {
-          for (let x = ((y / 46) % 2) * 30; x < W; x += 66) {
-            g.beginPath();
-            g.arc(x + Math.sin(time + y) * 4, y, 9, 0.3, 2.8);
-            g.stroke();
-          }
+        // One stroke per wave: a single path across the screen is far slower to raster.
+        for (let i = 0; i < WAVES; i++) {
+          const x = ((i * 137 + 40) % W) + Math.sin(time + i) * 6;
+          const y = ((i + 0.5) / WAVES) * H;
+          if (isles.some((o) => Math.hypot(o.x - x, o.y - y) < o.r + 16)) continue;
+          g.beginPath();
+          g.arc(x, y, 9, 0.3, 2.8);
+          g.stroke();
         }
-        for (const i of isles) {
-          disc(g, i.x, i.y, i.r, '#d9c07a');
-          disc(g, i.x, i.y, i.r * 0.6, '#3f9b54');
-          text(g, '🌴', i.x, i.y, 18);
+        for (const s of splashes) {
+          const k = (time - s.at) / 0.3;
+          g.strokeStyle = `rgba(220,240,255,${0.8 * (1 - k)})`;
+          g.beginPath();
+          g.arc(s.x, s.y, 3 + k * 7, 0, 7);
+          g.stroke();
         }
         ships.forEach((s, p) => {
           g.save();
           g.translate(s.x, s.y);
           g.rotate(s.a);
-          g.fillStyle = '#8a5a34';
-          g.beginPath();
-          g.moveTo(22, 0);
-          g.quadraticCurveTo(8, -13, -18, -10);
-          g.lineTo(-18, 10);
-          g.quadraticCurveTo(8, 13, 22, 0);
-          g.fill();
-          if (p) box(g, -7, -11, 12, 22, COLORS[p], 2);
-          else disc(g, -1, 0, 10, COLORS[p]);
-          disc(g, -1, 0, 3, '#fff');
+          const wake = s.speed / 85;
+          if (wake > 0.15) {
+            g.strokeStyle = '#ffffff55';
+            g.lineWidth = 2;
+            g.beginPath();
+            for (const side of [-1, 1]) {
+              g.moveTo(-18, side * 6);
+              g.lineTo(-18 - 26 * wake, side * (8 + 6 * wake));
+            }
+            g.stroke();
+          }
+          shadow(g, 0, 0, 17, 0.4);
+          stamp(g, `ship|hull|${p}`, 0, 0, 48, 34, (c) => paintShip(c, p));
           g.restore();
           box(g, s.x - 18, s.y + (p ? 22 : -27), 36, 5, '#0008', 2);
           box(g, s.x - 18, s.y + (p ? 22 : -27), Math.max(0, s.hp) * 6, 5, COLORS[p], 2);
         });
-        for (const b of balls) disc(g, b.x, b.y, 3.5, '#111');
+        for (const b of balls) {
+          shadow(g, b.x + 2, b.y + 4, 3.5, 0.5);
+          disc(g, b.x, b.y, 3.5, '#111');
+          disc(g, b.x - 1, b.y - 1, 1.2, '#aab');
+        }
       },
     };
   },
