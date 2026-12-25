@@ -1,4 +1,16 @@
-import { avatar, box, COLORS, disc, NAMES, text, winnerOf } from '../engine.js';
+import { avatar, backdrop, box, COLORS, disc, layer, NAMES, text, winnerOf } from '../engine.js';
+
+/** Dark plank floor around the mat: the outside of the ring stays quiet. */
+function dojo(c, w, h) {
+  backdrop(c, w, h, '#2b2034', '#2b2034', () => {
+    for (let x = 0; x < w; x += 40) {
+      c.fillStyle = (x / 40) % 2 ? '#2f2238' : '#271c30';
+      c.fillRect(x, 0, 39, h);
+      c.fillStyle = '#0005';
+      c.fillRect(x, (x * 11) % h, 39, 2);
+    }
+  });
+}
 
 export const R = 21; // body radius
 export const REACH = 66;
@@ -118,6 +130,7 @@ export default {
   id: 'knifefight',
   name: 'Knife Fight',
   icon: '🗡️',
+  opaque: true,
   rule: 'Foam knives, real nerves. Attack, parry, dodge. Best of 5.',
   control: 'Joystick to move, 🗡️ to stab, 🛡️ to parry. Push away + 🛡️ dodges.',
   help: [
@@ -167,7 +180,7 @@ export default {
         if (time > 8) ring = Math.max(56, max - ((time - 8) / 12) * (max - 56));
         for (const e of duelStep(f, [api.stick(0), api.stick(1)], ring, cx, cy, dt)) {
           if (e.kind === 'parry') {
-            api.burst(e.x, e.y, '#fff', 14);
+            api.burst(e.x, e.y, '#fff', 14, 'spark');
             api.sfx('good');
           } else {
             api.burst(e.x, e.y, '#ffe36b', 14);
@@ -188,10 +201,15 @@ export default {
         for (const p of [0, 1]) api.status(p, `${'★'.repeat(Math.max(0, f[p].hp))} · rounds ${score[p]} to ${score[1 - p]} · ${Math.max(0, Math.ceil(ROUND - time))}s`);
       },
       draw(g) {
-        box(g, 0, 0, W, H, '#241c33', 0);
+        layer(g, 'knifefight|dojo', H, (c) => dojo(c, W, H), true);
+        disc(g, cx, cy + 4, ring + 6, '#0007');
         disc(g, cx, cy, ring + 5, '#ffe36b');
-        disc(g, cx, cy, ring, '#3d6b4f');
+        disc(g, cx, cy, ring, '#335a43');
+        disc(g, cx, cy, ring - 8, '#3d6b4f');
         disc(g, cx, cy, ring * 0.5, '#467a5a');
+        // Starting marks.
+        g.fillStyle = '#ffffff30';
+        for (const y of [-34, 30]) g.fillRect(cx - 18, cy + y, 36, 4);
         f.forEach((pl, p) => {
           const ang = Math.atan2(pl.fy, pl.fx);
           g.save();
@@ -219,9 +237,16 @@ export default {
           box(g, reach + 11, -10, 4, 20, '#ffd34d', 1);
           box(g, reach + 15, -6, 27, 12, '#dfe8f5', 6);
           g.restore();
+          if (pl.state === 'strike') {
+            g.strokeStyle = '#fff';
+            g.lineWidth = 4;
+            g.beginPath();
+            g.arc(0, 0, R + 30, ang - 0.7, ang + 0.7);
+            g.stroke();
+          }
           if (pl.state === 'dash') g.globalAlpha = 0.45;
           if (pl.inv > 0 && Math.floor(pl.inv * 12) % 2) g.globalAlpha = 0.35;
-          avatar(g, 0, 0, R, p);
+          avatar(g, 0, 0, R, p, { dx: pl.fx, dy: pl.fy, squash: pl.state === 'dash' ? 0.12 : 0 });
           g.globalAlpha = 1;
           if (pl.state === 'windup') text(g, '!', 0, p ? R + 16 : -R - 16, 28, '#ff5a5a', p ? Math.PI : 0);
           if (pl.state === 'stun') {
