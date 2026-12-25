@@ -8,6 +8,7 @@ const FILES = [
   './js/games/assault.js', './js/games/music.js', './js/games/mafia.js', './js/games/maze.js',
   './js/games/crossy.js', './js/games/hammer.js', './js/games/whirlwind.js', './js/games/mommy.js',
   './js/games/meteor.js', './js/games/duel.js', './js/games/ship.js', './js/games/carrom.js',
+  './js/vendor/three.min.js', './js/vendor/three.LICENSE.txt',
   './js/games/hockey.js', './js/games/snakes.js', './js/games/paint.js', './js/games/connect.js', './js/games/golf.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png',
 ];
